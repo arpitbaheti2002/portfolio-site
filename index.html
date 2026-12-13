@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>My portfolio</title>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="demo" id="demoBar" hidden><div class="wrap"><span>You're looking at sample data with made-up prices. Connect your private data repo below to see your own.</span><a href="#data" style="color:#fff;font-weight:700">Connect</a></div></div>
+<header><div class="wrap">
+<h1>My portfolio</h1>
+<p class="find" id="find">Loading…</p>
+<div class="figs" id="figs"></div>
+<div class="sync" id="sync"></div>
+</div></header>
+<nav><div class="wrap scroll"><a href="#signals">Signals</a><a href="#holdings">Holdings</a><a href="#watchlist">Watchlist</a><a href="#data">Data</a><a href="#settings">Tax and settings</a></div></nav>
+
+<main>
+<section id="signals"><div class="wrap">
+<h2>Signals</h2>
+<p class="lede">Every stock you hold or watch, scored from four indicator checks on its daily closes, with its latest headlines. Pick one to see its chart, the reasons, the news and the tax if you sold today. This is analysis, not advice.</p>
+<div class="sigs" id="sigList"></div>
+<div class="detail" id="detail" hidden>
+ <div id="chartBox">
+  <h3 id="dTitle"></h3>
+  <svg id="chart" role="img" aria-label="Price with 50-day and 200-day averages"></svg>
+  <svg id="rsiChart" role="img" aria-label="RSI over time"></svg>
+  <h3 style="margin-top:18px">Latest news</h3>
+  <ul class="news" id="dNews"></ul>
+ </div>
+ <div>
+  <div class="facts" id="dFacts"></div>
+  <ul class="reasons" id="dReasons"></ul>
+  <div id="dTax"></div>
+ </div>
+</div>
+</div></section>
+
+<section id="holdings"><div class="wrap">
+<h2>Holdings</h2>
+<p class="lede">Add each purchase as its own lot, so the page knows when each one turns long-term. Use the NSE symbol, or add .BO for BSE.</p>
+<form class="form" id="lotForm">
+ <label>Symbol<input id="fSym" required placeholder="INFY" autocomplete="off" autocapitalize="characters"></label>
+ <label>Quantity<input id="fQty" required type="number" min="0" step="any" inputmode="decimal"></label>
+ <label>Buy price (₹)<input id="fPrice" required type="number" min="0" step="any" inputmode="decimal"></label>
+ <label>Buy date<input id="fDate" required type="date"></label>
+ <div class="act"><button class="pri" id="fAdd">Add lot</button><button type="button" id="fCancel" hidden>Cancel</button></div>
+</form>
+<form class="form" id="cashForm">
+ <label>Cash available to invest (₹)<input id="cCash" type="number" min="0" step="any" inputmode="decimal"></label>
+ <div class="act"><button>Save cash</button></div>
+</form>
+<div id="holdTable"></div>
+<div class="bars" id="alloc"></div>
+</div></section>
+
+<section id="watchlist"><div class="wrap">
+<h2>Watchlist</h2>
+<p class="lede">Shares you don't own yet. A buy signal here shows up as an idea, with how many shares your cash covers.</p>
+<form class="form" id="watchForm">
+ <label>Symbol<input id="wSym" required placeholder="TCS" autocomplete="off" autocapitalize="characters"></label>
+ <label>Note (optional)<input id="wNote" placeholder="Why you're watching it"></label>
+ <div class="act"><button class="pri">Add to watchlist</button></div>
+</form>
+<ul class="chips" id="watchList"></ul>
+<div id="ideas"></div>
+</div></section>
+
+<section id="data"><div class="wrap">
+<h2>Data</h2>
+<p class="lede">Your holdings, watchlist and the daily prices and news live in your private GitHub repo. This page reads and saves them with a token that stays in this browser and is sent only to GitHub.</p>
+<div class="two">
+<form class="form conn" id="connForm" style="grid-template-columns:minmax(0,1fr)">
+ <label>GitHub username<input id="gOwner" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+ <label>Private repo name<input id="gRepo" required value="portfolio-data" autocapitalize="off" spellcheck="false"></label>
+ <label>Fine-grained token<input id="gToken" required type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+ <div class="act"><button class="pri">Connect</button><button type="button" id="gForget">Forget token</button></div>
+</form>
+<div>
+ <details open><summary>How to make the token</summary>
+ <ol>
+  <li>On GitHub, open Settings, then Developer settings, then Fine-grained tokens, and choose Generate new token.</li>
+  <li>Under Repository access, pick Only select repositories and choose <code>portfolio-data</code> alone.</li>
+  <li>Under Permissions, set Contents to Read and write. Set Actions to Read and write too if you want the Fetch now button.</li>
+  <li>Generate it, copy it and paste it here. Don't share it with anyone.</li>
+ </ol></details>
+ <div class="act" style="margin-top:14px"><button type="button" id="fetchNow">Fetch prices and news now</button></div>
+ <div id="coverage" style="margin-top:14px"></div>
+</div>
+</div>
+</div></section>
+
+<section id="settings"><div class="wrap">
+<h2>Tax and settings</h2>
+<p class="lede">Defaults follow Indian rules for listed shares as of Budget 2026: held more than 12 months is long-term, taxed at 12.5% above ₹1.25 lakh of gains a year; shorter is short-term at 20%. Check them against your own situation.</p>
+<form class="form" id="setForm">
+ <label>Short-term rate (%)<input id="sStcg" type="number" step="any" min="0"></label>
+ <label>Long-term rate (%)<input id="sLtcg" type="number" step="any" min="0"></label>
+ <label>Yearly long-term exemption (₹)<input id="sEx" type="number" step="any" min="0"></label>
+ <label>Long-term gains already booked this financial year (₹)<input id="sBooked" type="number" step="any" min="0"></label>
+ <label>Cess on tax (%)<input id="sCess" type="number" step="any" min="0"></label>
+ <label>RSI oversold below<input id="sLo" type="number" step="any" min="0" max="100"></label>
+ <label>RSI overbought above<input id="sHi" type="number" step="any" min="0" max="100"></label>
+ <div class="act"><button class="pri">Save settings</button></div>
+</form>
+<details><summary>How the signals work</summary>
+<p>Each stock gets four checks on its daily closes, each worth +1, 0 or −1. A total of +2 or more reads as Buy, −2 or less as Sell, anything between as Hold.</p>
+<ul>
+<li><b>Long-term trend:</b> price above its 200-day average scores +1, below scores −1. With under 200 days of data the 50-day average stands in.</li>
+<li><b>Trend direction:</b> 50-day average above the 200-day scores +1 (a recent cross is called a golden cross), below scores −1 (a death cross).</li>
+<li><b>Momentum, MACD 12/26/9:</b> MACD line above its signal line scores +1, below scores −1.</li>
+<li><b>RSI 14:</b> below the oversold level scores +1, above the overbought level scores −1, otherwise 0.</li>
+</ul>
+<p>Headlines are shown beside each signal but don't change the score, because a headline's effect needs your judgement. Tax estimates assume you sell the whole holding today, set short-term losses against long-term gains as the rules allow, and leave out surcharge and brokerage.</p>
+</details>
+</div></section>
+</main>
+<footer><div class="wrap">Signals are rule-based analysis of daily closes from Yahoo Finance, not investment advice. Headlines come from Google News. The page never places trades or connects to a broker.</div></footer>
+<div id="toast" hidden role="status"><span></span><button type="button">Undo</button></div>
+<script src="app.js"></script>
+</body>
+</html>
