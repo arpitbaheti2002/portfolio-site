@@ -47,7 +47,7 @@ function syncLine(){
  const up=M&&M.updated?new Date(M.updated):null;
  setSync(up?`Prices last updated ${up.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}. They refresh every weekday at 5:15 PM.`:'No prices yet. They arrive with the next daily update.');
 }
-/* Only lots, the watchlist and watchSkip are changed here; cash and settings in the file are kept as they are. */
+/* Only lots, cash, the watchlist and watchSkip are changed here; settings in the file are kept as they are. */
 function save(mut,msg,after){
  saving=saving.then(async()=>{
   const next=JSON.parse(JSON.stringify(P));mut(next);
@@ -110,24 +110,56 @@ function renderWatch(){
   <td>${verdictCell(w)}</td><td class="btns">${w.auto?`<button type="button" class="sm" data-keep="${esc(w.sym)}" aria-label="Keep ${esc(w.sym)} on your watchlist">Keep</button> `:''}<button type="button" class="sm" data-unwatch="${esc(w.sym)}" data-auto="${w.auto?1:''}" aria-label="Remove ${esc(w.sym)} from watchlist">Remove</button></td></tr>
   ${sumRow(w,5)}${ana.has(w.sym)&&w.an?anaRow(w,5):''}`).join('')}</tbody></table>`;
  const sc=M&&M.scan;$('scanNote').textContent=sc&&sc.date?`Last scan: ${sc.scanned} large NSE companies on ${fdate(sc.date)}.${sc.error?' The latest scan failed, so this list is from the one before.':''}`:'';
+ return W;
+}
+/* Suggested trades: rule-based, from the verdicts, your cash and the tax on each lot. */
+const MAX_BUYS=3,MAX_SHARE=.10,ST_RATE=.20,LT_RATE=.125;
+function sellTax(h){
+ const end=dOf(lastDate(h.sym)||today());let st=0,lt=0,soon=null;
+ for(const l of h.lots){const ltDay=dOf(l.date);ltDay.setFullYear(ltDay.getFullYear()+1);ltDay.setDate(ltDay.getDate()+1);
+  const g=(h.last-l.price)*l.qty;if(end>=ltDay)lt+=g;else{st+=g;const wait=(ltDay-end)/864e5;if(g>0&&wait<=45&&(!soon||ltDay<soon.d))soon={d:ltDay,q:l.qty,g}}}
+ const out=[];
+ if(Math.round(st))out.push(st>0?`a short-term gain of ${inr(st)} (about ${inr(st*ST_RATE)} tax at 20%)`:`a short-term loss of ${inr(-st)}`);
+ if(Math.round(lt))out.push(lt>0?`a long-term gain of ${inr(lt)} (12.5% tax above the ₹1.25 lakh a year that's tax-free)`:`a long-term loss of ${inr(-lt)}`);
+ let t=out.length?`Selling all books ${out.join(' and ')}.`+(st<0||lt<0?' You can set a loss against gains to cut your tax.':''):'';
+ if(soon)t+=` ${num(soon.q)} shares turn long-term on ${fdate(isoOf(soon.d))}. Waiting until then would cut the tax on their ${inr(soon.g)} gain from 20% to 12.5%.`;
+ return t.trim()}
+function renderTrades(H,W){
+ const cash=Math.max(0,+P.cash||0),worth=H.reduce((a,h)=>a+(h.value??h.cost),0)+cash,rows=[],notes=[];
+ const sells=H.filter(h=>h.an&&h.an.sig==='Sell'&&h.last!=null).sort((a,b)=>a.an.score-b.an.score);
+ for(const h of sells)rows.push({act:'Sell',sym:h.sym,qty:h.qty,amt:h.qty*h.last,why:h.an.summary,tax:sellTax(h),score:h.an.score});
+ const cands=[...W.filter(w=>w.an&&w.an.sig==='Buy'&&w.last!=null&&!w.held),...H.filter(h=>h.an&&h.an.sig==='Buy'&&h.last!=null)].sort((a,b)=>b.an.score-a.an.score);
+ const pick=cands.slice(0,MAX_BUYS);
+ if(pick.length&&cash<=0)notes.push(`${pick.map(c=>c.sym).join(', ')} read${pick.length>1?'':'s'} Buy, but your cash is ₹0. Update your cash above to see how much to buy.`);
+ else if(pick.length){const per=Math.min(cash/pick.length,worth*MAX_SHARE);const tooDear=[];
+  for(const c of pick){const q=Math.floor(per/c.last);if(q<1){tooDear.push(c.sym);continue}
+   rows.push({act:'Buy',sym:c.sym,qty:q,amt:q*c.last,why:(H.includes(c)?'Adds to your holding. ':c.auto?'Picked by the daily scan. ':'')+c.an.summary,score:c.an.score})}
+  if(tooDear.length)notes.push(`${tooDear.join(', ')} also read${tooDear.length>1?'':'s'} Buy, but one share costs more than the ${inr(per)} set aside for it.`)}
+ const freed=rows.filter(r=>r.act==='Sell').reduce((a,r)=>a+r.amt,0),spent=rows.filter(r=>r.act==='Buy').reduce((a,r)=>a+r.amt,0);
+ if(freed&&cands.length)notes.push(`The sells above would free about ${inr(freed)} more. Update your cash once they go through, and the buys will resize.`);
+ if(cands.length>MAX_BUYS)notes.push(`${cands.slice(MAX_BUYS).map(c=>c.sym).join(', ')} also read Buy; only the top ${MAX_BUYS} by score are shown.`);
+ $('tradeList').innerHTML=!rows.length?`<div class="empty">No action today. Nothing you hold reads Sell, and nothing on your watchlist reads Buy.${notes.length?' '+esc(notes.join(' ')):''}</div>`:
+  `<ul class="trades">${rows.map(r=>`<li><span class="chip ${r.act}">${r.act}</span><div><b>${r.act} ${num(r.qty)} ${esc(r.sym)}</b> <span class="amt">about ${inr(r.amt)}</span>
+   <p>${esc(r.why)}</p>${r.tax?`<p class="tax">${esc(r.tax)}</p>`:''}</div></li>`).join('')}</ul>
+   ${spent?`<p class="foot">The buys use ${inr(spent)} of your ${inr(cash)} cash.</p>`:''}${notes.map(n=>`<p class="foot">${esc(n)}</p>`).join('')}`;
 }
 function lastPrice(sym){const s=M&&M.stocks&&M.stocks[sym];return s&&Array.isArray(s.c)&&s.c.length?+s.c[s.c.length-1]:null}
 function render(){
- const on=!!P;$('connect').hidden=on;$('holdings').hidden=!on;$('watch').hidden=!on;$('gForget').hidden=!conn;
+ const on=!!P;$('connect').hidden=on;$('holdings').hidden=!on;$('trades').hidden=!on;$('watch').hidden=!on;$('gForget').hidden=!conn;
  if(!on){$('figs').innerHTML='';return}
  const g={};for(const l of P.lots){if(!l||!l.id)continue;const s=norm(l.sym);(g[s]??={sym:s,lots:[]}).lots.push({...l,qty:+l.qty,price:+l.price})}
  const H=Object.values(g).map(h=>{h.lots.sort((a,b)=>a.date<b.date?-1:1);h.qty=h.lots.reduce((a,l)=>a+l.qty,0);h.cost=h.lots.reduce((a,l)=>a+l.qty*l.price,0);h.avg=h.qty?h.cost/h.qty:0;
   h.last=lastPrice(h.sym);{const st=stock(h.sym);const a=st&&st.c?analyse(st):null;h.an=a&&!a.none?a:null}h.value=h.last!=null?h.qty*h.last:null;h.pl=h.value!=null?h.value-h.cost:null;h.lots.forEach(l=>{l.gain=h.last!=null?(h.last-l.price)*l.qty:null});return h})
   .sort((a,b)=>(b.value??b.cost)-(a.value??a.cost));
  const cost=H.reduce((a,h)=>a+h.cost,0),val=H.reduce((a,h)=>a+(h.value??h.cost),0),pl=H.reduce((a,h)=>a+(h.pl??0),0),pcost=H.reduce((a,h)=>a+(h.pl!=null?h.cost:0),0);
- $('figs').innerHTML=H.length?[[inr(val),'Current value'],[inr(cost),'Invested'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')]]
-  .map(([v,k])=>`<div class="fig"><b>${v}</b><span>${k}</span></div>`).join(''):'';
+ $('figs').innerHTML=[[inr(val),'Current value'],[inr(cost),'Invested'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')],[inr(+P.cash||0),'Cash available <button type="button" class="lnk" id="cashEdit">Edit</button>']]
+  .map(([v,k])=>`<div class="fig"><b>${v}</b><span>${k}</span></div>`).join('');
  $('holdTable').innerHTML=!H.length?'<div class="empty">No holdings yet. Add your first purchase below.</div>':
  `<table class="stack"><thead><tr><th>Stock</th><th class="n">Qty</th><th class="n">Avg price</th><th class="n">Last price</th><th class="n">Value</th><th class="n">Gain</th><th>Verdict</th><th></th></tr></thead><tbody>${H.map(h=>`
   <tr class="row"><td><b>${esc(h.sym)}</b></td><td class="n">${num(h.qty)}</td><td class="n">${inr(h.avg,2)}</td><td class="n">${h.last!=null?inr(h.last,2):M&&M.errors&&M.errors[h.sym]?'No live price':'Waiting'}</td><td class="n">${h.value!=null?inr(h.value):inr(h.cost)+' <small>at cost</small>'}</td><td class="n ${h.pl>=0?'up':'dn'}">${h.pl!=null?inr(h.pl)+' <small>'+pct(h.pl/h.cost*100)+'</small>':''}</td><td>${verdictCell(h)}</td>
   <td><button type="button" class="sm" data-open="${esc(h.sym)}" aria-expanded="${open.has(h.sym)}">${open.has(h.sym)?'Hide':h.lots.length+' purchase'+(h.lots.length>1?'s':'')}</button></td></tr>
   ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${sumRow(h,8)}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
- renderWatch();
+ renderTrades(H,renderWatch());
 }
 const open=new Set(),ana=new Set();
 
@@ -149,6 +181,10 @@ $('watchForm').addEventListener('submit',e=>{e.preventDefault();
  if(!sym||!/^[A-Z0-9&_\-.]+$/.test(sym)){toast('Enter an NSE symbol such as TCS, or TCS.BO for BSE.');return}
  if(P.watch.some(w=>w&&norm(w.sym)===sym)){toast(`${sym} is already on your watchlist.`);return}
  save(p=>{p.watch=(Array.isArray(p.watch)?p.watch:[]).filter(w=>w&&norm(w.sym)!==sym);p.watch.push(note?{sym,note}:{sym})},`Watch ${sym}`,()=>{$('watchForm').reset();toast(`Watching ${sym}.`+expectPrice(sym))})});
+$('cashForm').addEventListener('submit',e=>{e.preventDefault();const v=+$('cashIn').value;
+ if(!(v>=0)||$('cashIn').value===''){toast('Enter your cash as a number, such as 25000.');return}
+ save(p=>{p.cash=Math.round(v*100)/100},`Set cash to ${v}`,()=>{$('cashForm').hidden=true;toast(`Cash set to ${inr(v,2)}.`)})});
+$('cashCancel').onclick=()=>{$('cashForm').hidden=true};
 $('fCancel').onclick=()=>{resetLot();$('addBox').open=false};
 
 $('connForm').addEventListener('submit',e=>{e.preventDefault();
@@ -159,6 +195,7 @@ $('gForget').onclick=()=>{try{localStorage.removeItem(CK)}catch(err){}conn=null;
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&P&&Date.now()-loadedAt>6e5){try{await loadMarket();syncLine();render()}catch(e){}}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.ana){const s=b.dataset.ana;ana.has(s)?ana.delete(s):ana.add(s);render()}
+ else if(b.id==='cashEdit'){$('cashIn').value=+P.cash||0;$('cashForm').hidden=false;$('cashIn').focus()}
  else if(b.dataset.unwatch){const sym=b.dataset.unwatch;
   if(b.dataset.auto){save(p=>{p.watchSkip={...(p.watchSkip||{}),[sym]:today()}},`Hide ${sym} from the automatic watchlist`,()=>toast(`Removed ${sym}. The scan won't add it again for 30 days`,()=>save(p=>{const k={...(p.watchSkip||{})};delete k[sym];p.watchSkip=k},`Show ${sym} again`)));return}
   const w=P.watch.find(x=>x&&norm(x.sym)===sym);if(!w)return;

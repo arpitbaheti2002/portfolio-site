@@ -13,10 +13,21 @@
 <header><div class="wrap">
 <h1>My holdings</h1>
 <div class="figs" id="figs"></div>
+<form class="form cashf" id="cashForm" hidden>
+ <label>Cash available (₹)<input id="cashIn" type="number" min="0" step="any" inputmode="decimal" required></label>
+ <div class="act"><button class="pri">Save</button><button type="button" id="cashCancel">Cancel</button></div>
+</form>
 <div class="sync" id="sync"></div>
 </div></header>
 
 <main>
+<section id="trades" hidden><div class="wrap">
+<h2>Suggested trades</h2>
+<p class="lede">Sell what you hold that reads Sell. Buy the top Buy-rated stocks your cash allows: up to 3, each at most a tenth of your total worth.</p>
+<div id="tradeList"></div>
+<p class="foot">Rule-based suggestions from the verdicts below, not investment advice. Tax figures are estimates; you place any trade yourself.</p>
+</div></section>
+
 <section id="holdings" hidden><div class="wrap">
 <h2>Holdings</h2>
 <div id="holdTable"></div>

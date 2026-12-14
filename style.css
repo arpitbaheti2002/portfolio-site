@@ -80,3 +80,10 @@ tr.sum b.Buy{color:var(--buy)}tr.sum b.Sell{color:var(--sell)}tr.sum b.Hold{colo
 @media(max-width:600px){tr.sum td{padding:0 0 12px!important}tr.sum td::before{display:none}}
 #watch{margin-top:28px}small.sub{display:block;color:var(--mut);font-size:12px;font-weight:400;margin-top:2px}
 td.btns{white-space:nowrap}h4.nh{margin:14px 0 6px;font-size:15px}ul.news{margin:0;padding-left:18px}ul.news li{margin:4px 0}ul.news a{color:inherit}ul.news small{color:var(--mut)}
+#holdings{margin-top:28px}
+button.lnk{background:none;border:0;padding:0 0 0 6px;min-height:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+form.cashf{margin:12px 0 0;max-width:460px;color:var(--ink)}
+ul.trades{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.trades li{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:10px;padding:12px 14px}
+ul.trades li>.chip{flex:none;margin-top:2px}
+ul.trades p{margin:4px 0 0}ul.trades .amt{color:var(--mut)}ul.trades .tax{font-size:14px;color:var(--mut)}
