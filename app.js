@@ -113,27 +113,47 @@ function renderWatch(){
  const sc=M&&M.scan;$('scanNote').textContent=sc&&sc.date?`Last scan: ${sc.scanned} large NSE companies on ${fdate(sc.date)}.${sc.error?' The latest scan failed, so this list is from the one before.':''}`:'';
  return W;
 }
-/* Track record of past suggestions, judged by the daily job (track.js in portfolio-data). */
-function winRate(){const s=TR&&TR.summary;return s&&s.judged?`${Math.round(s.passed/s.judged*100)}% <small>${s.passed} of ${s.judged}</small>`:'<small>None judged yet</small>'}
+/* Nifty 50 closes, by date. */
+function ixAt(d){const x=M&&M.index;if(!x||!Array.isArray(x.d)||!x.d.length||d<x.d[0])return null;let lo=0,hi=x.d.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(x.d[m]<=d)lo=m;else hi=m-1}return +x.c[lo]}
+function ixNow(){const x=M&&M.index;return x&&Array.isArray(x.c)&&x.c.length?+x.c[x.c.length-1]:null}
+/* The same money in the Nifty: each buy puts the same amount in on the same day, each sale takes the same amount out. */
+function vsNifty(H){const now=ixNow();if(!now)return null;let units=0,val=0,sales=0;
+ for(const h of H){h.nifty=0;let ok=true;for(const l of h.lots){const n=ixAt(l.date);if(!n){ok=false;break}h.nifty+=l.qty*l.price/n*now}
+  if(!ok){h.nifty=null;continue}units+=h.nifty/now;val+=h.value??h.cost}
+ for(const x of Array.isArray(P.sold)?P.sold:[]){const a=ixAt(x.buyDate),b=ixAt(x.sellDate);if(!a||!b)continue;units+=x.qty*x.buyPrice/a-x.qty*x.sellPrice/b;sales++}
+ return{shadow:units*now,val,sales}}
+const sp=x=>x==null?'':(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';
+/* Report card of buy ideas, kept by the daily job (track.js in portfolio-data). */
+function winRate(){const s=TR&&TR.version===2&&TR.summary;return s&&s.closed?`${Math.round(s.winRate*100)}% <small>${s.wins} of ${s.closed}</small>`:'<small>No idea sold yet</small>'}
 function renderTrack(){
- const s=TR&&TR.summary,E=(TR&&Array.isArray(TR.entries)?TR.entries:[]).filter(e=>e.status!=='none').slice().reverse();
- const sp=x=>x==null?'':(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';
- $('trackSum').textContent=!s?'The daily job starts logging suggestions after the next weekday close.':
-  s.judged?`${s.passed} of ${s.judged} judged suggestions passed, a win rate of ${Math.round(s.passed/s.judged*100)}%. ${s.open} still open.`:
-  `No suggestion has been judged yet. Each one is judged 6 months after it was made, so the first result comes around ${fdate(isoOf(new Date(dOf(s.since).setMonth(dOf(s.since).getMonth()+6))))}, unless it fails early.`;
- $('trackTable').innerHTML=!E.length?'':`<table class="stack"><thead><tr><th>Date</th><th>Suggestion</th><th class="n">Price then</th><th class="n">Change</th><th>Result</th></tr></thead><tbody>${E.map(e=>`
-  <tr class="row"><td>${esc(fdate(e.date))}</td><td>${esc(e.title)}</td><td class="n">${e.price!=null?inr(e.price,2):''}</td><td class="n ${e.ret>=0?'up':'dn'}">${sp(e.ret)}</td>
-  <td>${e.status==='pass'?`<span class="chip Buy">Passed</span> <small class="sub">${esc(e.reason||'')}</small>`:e.status==='fail'?`<span class="chip Sell">Failed</span> <small class="sub">${esc(e.reason||'')}</small>`:`<span class="mut">Open, month ${Math.min(6,Math.floor((e.daysIn||0)/21)+1)} of 6</span>${e.bench!=null&&e.daysIn?`<small class="sub">${e.ret>=e.bench?'Ahead of':'Behind'} ${esc(e.benchName||'the Nifty')} by ${Math.abs((e.ret-e.bench)*100).toFixed(1)} points so far</small>`:''}`}</td></tr>`).join('')}</tbody></table>`;
+ const S=TR&&TR.version===2&&TR.state,s=TR&&TR.summary;
+ if(!S){$('trackSum').textContent='The report card starts after the next weekday close, around 5:15 PM.';$('trackOpen').innerHTML=$('trackTable').innerHTML=$('trackLog').innerHTML='';return}
+ const O=S.positions||[],C=(S.closed||[]).slice().reverse(),pd=S.pending,now=ixNow();
+ $('trackSum').textContent=(s.closed?`${s.wins} of ${s.closed} closed ideas made money, a win rate of ${Math.round(s.winRate*100)}%, with an average return of ${sp(s.avgReturn)}.`:
+  'No idea has been sold yet, so there is no win rate yet. An idea stays open until a sell rule closes it.')+
+  ` ${O.length} open${pd?`, and ${pd.sym} waiting for a buy at up to ${inr(pd.limit,2)} until ${fdate(pd.until)}`:''}.`;
+ $('trackOpen').innerHTML=!O.length?'':`<h3>Open</h3><table class="stack"><thead><tr><th>Stock</th><th>Bought</th><th class="n">Buy price</th><th class="n">Now</th><th class="n">Return</th><th class="n">Nifty since</th><th>Sells if it closes</th></tr></thead><tbody>${O.map(p=>{
+  const last=lastPrice(p.sym),r=last!=null?last/p.entry-1:null,lvl=p.peak>=p.entry*1.15?[p.peak*.9,'10% under its best']:[p.entry*.9,'stop loss'];
+  return `<tr class="row"><td><b>${esc(p.sym)}</b> <small>${num(p.qty)}</small></td><td>${fdate(p.opened)}</td><td class="n">${inr(p.entry,2)}</td><td class="n">${last!=null?inr(last,2):''}</td><td class="n ${r>=0?'up':'dn'}">${sp(r)}</td><td class="n">${p.index&&now?sp(now/p.index-1):''}</td><td>below ${inr(lvl[0],2)} <small class="sub">${lvl[1]}</small></td></tr>`}).join('')}</tbody></table>`;
+ $('trackTable').innerHTML=!C.length?'':`<h3>Closed</h3><table class="stack"><thead><tr><th>Stock</th><th>Bought</th><th>Sold</th><th class="n">Days</th><th class="n">Return</th><th class="n">Nifty</th><th>Result</th></tr></thead><tbody>${C.map(c=>`
+  <tr class="row"><td><b>${esc(c.sym)}</b> <small>${num(c.qty)}</small></td><td>${fdate(c.opened)} <small class="sub">${inr(c.entry,2)}</small></td><td>${fdate(c.closed)} <small class="sub">${inr(c.exit,2)}</small></td><td class="n">${c.days}</td>
+  <td class="n ${c.ret>=0?'up':'dn'}">${sp(c.ret)}</td><td class="n">${sp(c.nifty)}</td><td><span class="chip ${c.win?'Buy':'Sell'}">${c.win?'Win':'Loss'}</span> <small class="sub">${esc(c.why)}</small></td></tr>`).join('')}</tbody></table>`;
+ const L=(S.log||[]).slice(-12).reverse();
+ $('trackLog').innerHTML=!L.length?'':`<details><summary>Recent activity</summary><ul class="news">${L.map(x=>`<li>${fdate(x.date)}: ${esc(x.text)}</li>`).join('')}</ul></details>`;
 }
-/* One suggested trade; the logic is in trade.js. */
-function renderTrades(H,W){
- const t=window.suggestTrade({H,W,cash:P.cash,index:M&&M.index,lastDate:s=>lastDate(s)||today(),dOf,fmt:n=>inr(n)});
- $('tradeList').innerHTML=`<div class="trade"><span class="chip ${t.kind}">${t.kind==='None'?'No action':t.kind}</span><div>
-  <b>${esc(t.title)}</b>${t.amount?` <span class="amt">about ${inr(t.amount)}</span>`:''}
-  <ul>${t.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>
-  ${t.note?`<p>${esc(t.note)}</p>`:''}
-  ${t.considered.length?`<p class="also">Also looked at: ${esc(t.considered.join(' '))}</p>`:''}</div></div>`;
+/* Today's idea, written by the daily job. */
+function renderTrades(){
+ const t=TR&&TR.version===2&&TR.today;
+ if(!t){$('tradeList').innerHTML='<p class="mut">The first idea comes after the next weekday close, around 5:15 PM.</p>';return}
+ const chip={Buy:'Buy',Sell:'Sell',Bought:'Buy',Lapsed:'None',Waiting:'Hold',None:'None'},lbl={None:'No action'};
+ $('tradeList').innerHTML=`<p class="mut">From the ${fdate(t.date)} close. Free cash ${inr(t.free)}${t.committed?`, after ${inr(t.committed)} set aside for open ideas in stocks you don't hold`:''}.</p>`+
+  t.events.map(e=>`<div class="trade"><span class="chip ${chip[e.kind]||'None'}">${lbl[e.kind]||esc(e.kind)}</span><div><b>${esc(e.text)}</b>${e.detail?`<p>${esc(e.detail)}</p>`:''}${e.why&&e.why.length?`<ul>${e.why.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}</div></div>`).join('');
 }
+function renderSold(){const X=(Array.isArray(P.sold)?P.sold:[]).slice().sort((a,b)=>a.sellDate<b.sellDate?1:-1);
+ $('soldBox').hidden=!X.length;if(!X.length)return;$('soldSum').textContent=`Past sales (${X.length})`;
+ $('soldTable').innerHTML=`<table class="stack"><thead><tr><th>Stock</th><th>Bought</th><th>Sold</th><th class="n">Gain</th><th class="n">Nifty</th><th></th></tr></thead><tbody>${X.map(x=>{const a=ixAt(x.buyDate),b=ixAt(x.sellDate),g=x.qty*(x.sellPrice-x.buyPrice);
+  return `<tr class="row"><td><b>${esc(x.sym)}</b> <small>${num(x.qty)}</small></td><td>${fdate(x.buyDate)} <small class="sub">${inr(x.buyPrice,2)}</small></td><td>${fdate(x.sellDate)} <small class="sub">${inr(x.sellPrice,2)}</small></td>
+  <td class="n ${g>=0?'up':'dn'}">${inr(g)} <small>${sp(x.sellPrice/x.buyPrice-1)}</small></td><td class="n">${a&&b?sp(b/a-1):''}</td><td>${x.id?`<button type="button" class="sm" data-unsold="${esc(x.id)}">Remove</button>`:''}</td></tr>`}).join('')}</tbody></table>`}
 function lastPrice(sym){const s=M&&M.stocks&&M.stocks[sym];return s&&Array.isArray(s.c)&&s.c.length?+s.c[s.c.length-1]:null}
 function render(){
  const on=!!P;$('connect').hidden=on;$('holdings').hidden=!on;$('trades').hidden=!on;$('track').hidden=!on;$('watch').hidden=!on;$('gForget').hidden=!conn;
@@ -143,14 +163,16 @@ function render(){
   h.last=lastPrice(h.sym);h.p=stock(h.sym);{const st=stock(h.sym);const a=st&&st.c?analyse(st):null;h.an=a&&!a.none?a:null}h.value=h.last!=null?h.qty*h.last:null;h.pl=h.value!=null?h.value-h.cost:null;h.lots.forEach(l=>{l.gain=h.last!=null?(h.last-l.price)*l.qty:null});return h})
   .sort((a,b)=>(b.value??b.cost)-(a.value??a.cost));
  const cost=H.reduce((a,h)=>a+h.cost,0),val=H.reduce((a,h)=>a+(h.value??h.cost),0),pl=H.reduce((a,h)=>a+(h.pl??0),0),pcost=H.reduce((a,h)=>a+(h.pl!=null?h.cost:0),0);
- $('figs').innerHTML=[[inr(val),'Current value'],[inr(cost),'Invested'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')],[inr(+P.cash||0),'Cash available <button type="button" class="lnk" id="cashEdit">Edit</button>'],[winRate(),'Suggestion win rate']]
+ const vn=vsNifty(H),vd=vn?vn.val-vn.shadow:0;
+ $('niftyLine').textContent=vn&&vn.shadow>0?`If every buy had gone into the Nifty 50 the same day, and every sale had taken the same amount out, that money would be worth ${inr(vn.shadow)} today. Your holdings are worth ${inr(vn.val)}, so you're ${inr(Math.abs(vd))} ${vd>=0?'ahead':'behind'}.${vn.sales?` This counts ${vn.sales} past sale${vn.sales>1?'s':''}.`:''}`:'';
+ $('figs').innerHTML=[[inr(val),'Current value'],[inr(cost),'Invested'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')],[inr(+P.cash||0),'Cash available <button type="button" class="lnk" id="cashEdit">Edit</button>'],...(vn&&vn.shadow>0?[[`<span class="${vd>=0?'g':'l'}">${inr(Math.abs(vd))}</span> <small>${Math.abs((vn.val/vn.shadow-1)*100).toFixed(1)}%</small>`,(vd>=0?'Ahead of':'Behind')+' the Nifty 50']]:[]),[winRate(),'Report card win rate']]
   .map(([v,k])=>`<div class="fig"><b>${v}</b><span>${k}</span></div>`).join('');
  $('holdTable').innerHTML=!H.length?'<div class="empty">No holdings yet. Add your first purchase below.</div>':
  `<table class="stack"><thead><tr><th>Stock</th><th class="n">Qty</th><th class="n">Avg price</th><th class="n">Last price</th><th class="n">Value</th><th class="n">Gain</th><th>Verdict</th><th></th></tr></thead><tbody>${H.map(h=>`
-  <tr class="row"><td><b>${esc(h.sym)}</b></td><td class="n">${num(h.qty)}</td><td class="n">${inr(h.avg,2)}</td><td class="n">${h.last!=null?inr(h.last,2):M&&M.errors&&M.errors[h.sym]?'No live price':'Waiting'}</td><td class="n">${h.value!=null?inr(h.value):inr(h.cost)+' <small>at cost</small>'}</td><td class="n ${h.pl>=0?'up':'dn'}">${h.pl!=null?inr(h.pl)+' <small>'+pct(h.pl/h.cost*100)+'</small>':''}</td><td>${verdictCell(h)}</td>
+  <tr class="row"><td><b>${esc(h.sym)}</b></td><td class="n">${num(h.qty)}</td><td class="n">${inr(h.avg,2)}</td><td class="n">${h.last!=null?inr(h.last,2):M&&M.errors&&M.errors[h.sym]?'No live price':'Waiting'}</td><td class="n">${h.value!=null?inr(h.value):inr(h.cost)+' <small>at cost</small>'}</td><td class="n ${h.pl>=0?'up':'dn'}">${h.pl!=null?inr(h.pl)+' <small>'+pct(h.pl/h.cost*100)+'</small>':''}${h.nifty?`<small class="sub">Same in Nifty ${pct((h.nifty/h.cost-1)*100)}</small>`:''}</td><td>${verdictCell(h)}</td>
   <td><button type="button" class="sm" data-open="${esc(h.sym)}" aria-expanded="${open.has(h.sym)}">${open.has(h.sym)?'Hide':h.lots.length+' purchase'+(h.lots.length>1?'s':'')}</button></td></tr>
-  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${sumRow(h,8)}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
- renderTrades(H,renderWatch());renderTrack();
+  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-sell="${esc(l.id)}">Sold</button> <button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${sumRow(h,8)}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
+ renderWatch();renderTrades();renderTrack();renderSold();
 }
 const open=new Set(),ana=new Set();
 
@@ -175,6 +197,18 @@ $('watchForm').addEventListener('submit',e=>{e.preventDefault();
 $('cashForm').addEventListener('submit',e=>{e.preventDefault();const v=+$('cashIn').value;
  if(!(v>=0)||$('cashIn').value===''){toast('Enter your cash as a number, such as 25000.');return}
  save(p=>{p.cash=Math.round(v*100)/100},`Set cash to ${v}`,()=>{$('cashForm').hidden=true;toast(`Cash set to ${inr(v,2)}.`)})});
+let sellId=null;
+$('sellForm').addEventListener('submit',e=>{e.preventDefault();
+ const l=P.lots.find(x=>x.id===sellId);if(!l){$('sellForm').hidden=true;return}
+ const qty=+$('sQty').value,price=+$('sPrice').value,date=$('sDate').value;
+ if(!(qty>0)||qty>+l.qty+1e-9){toast(`Enter a quantity up to ${num(l.qty,4)}.`);return}
+ if(!(price>0)||!date){toast('Fill in the sell price and date.');return}
+ if(date<l.date||date>today()){toast('The sell date has to be between the buy date and today.');return}
+ const rec={id:newId(),sym:norm(l.sym),qty,buyPrice:+l.price,buyDate:l.date,sellPrice:price,sellDate:date},amt=Math.round(qty*price*100)/100;
+ save(p=>{const i=p.lots.findIndex(x=>x.id===l.id);if(i<0)return;const left=Math.round((+p.lots[i].qty-qty)*1e4)/1e4;if(left>0)p.lots[i]={...p.lots[i],qty:left};else p.lots.splice(i,1);
+  p.sold=(Array.isArray(p.sold)?p.sold:[]).concat(rec);p.cash=Math.round(((+p.cash||0)+amt)*100)/100},`Sold ${qty} ${rec.sym}`,
+  ()=>{$('sellForm').hidden=true;sellId=null;toast(`Recorded the sale of ${num(qty,4)} ${rec.sym} and added ${inr(amt)} to your cash.`,()=>save(p=>{const i=p.lots.findIndex(x=>x.id===l.id);if(i>=0)p.lots[i]=l;else p.lots.push(l);p.sold=(p.sold||[]).filter(x=>x.id!==rec.id);p.cash=Math.round(((+p.cash||0)-amt)*100)/100},`Undo sale of ${rec.sym}`))})});
+$('sellCancel').onclick=()=>{$('sellForm').hidden=true;sellId=null};
 $('cashCancel').onclick=()=>{$('cashForm').hidden=true};
 $('fCancel').onclick=()=>{resetLot();$('addBox').open=false};
 
@@ -196,6 +230,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(b.dataset.open){const s=b.dataset.open;open.has(s)?open.delete(s):open.add(s);render()}
  else if(b.dataset.edit){const l=P.lots.find(x=>x.id===b.dataset.edit);if(!l)return;editId=l.id;$('fSym').value=l.sym;$('fQty').value=l.qty;$('fPrice').value=l.price;$('fDate').value=l.date;
   $('fAdd').textContent='Save';$('addSum').textContent='Edit purchase';$('fCancel').hidden=false;$('addBox').open=true;$('fSym').focus()}
+ else if(b.dataset.sell){const l=P.lots.find(x=>x.id===b.dataset.sell);if(!l)return;sellId=l.id;
+  $('sellHead').textContent=`Sold ${l.sym} bought ${fdate(l.date)} at ${inr(+l.price,2)}`;$('sQty').value=l.qty;$('sQty').max=l.qty;$('sPrice').value=lastPrice(norm(l.sym))??'';$('sDate').value=today();$('sellForm').hidden=false;$('sQty').focus()}
+ else if(b.dataset.unsold){const x=(P.sold||[]).find(y=>y.id===b.dataset.unsold);if(!x)return;
+  save(p=>{p.sold=(p.sold||[]).filter(y=>y.id!==x.id)},`Remove ${x.sym} sale record`,()=>toast(`Removed the ${x.sym} sale record. Holdings and cash are unchanged.`,()=>save(p=>{(p.sold=Array.isArray(p.sold)?p.sold:[]).push(x)},`Restore ${x.sym} sale record`)))}
  else if(b.dataset.del){const l=P.lots.find(x=>x.id===b.dataset.del);if(!l)return;
   save(p=>{p.lots=p.lots.filter(x=>x.id!==l.id)},`Delete ${l.sym} lot`,()=>toast(`Deleted ${num(l.qty)} ${l.sym} bought ${fdate(l.date)}`,()=>save(p=>{p.lots.push(l)},`Restore ${l.sym} lot`)))}
 });

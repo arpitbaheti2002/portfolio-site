@@ -22,15 +22,24 @@
 
 <main>
 <section id="trades" hidden><div class="wrap">
-<h2>Suggested trade</h2>
-<p class="lede">One move at a time, or none. A buy needs a month of steady Buy readings, a lead over the Nifty and no recent spike. A holding is sold only to fund a clearly stronger stock your cash can't cover.</p>
+<h2>Today's idea</h2>
+<p class="lede">After each weekday close. At most one new buy a week, sized to cash that isn't already set aside, with a plain call on whether to buy now or wait for a dip. Every buy idea is then followed until a sell idea closes it.</p>
 <div id="tradeList"></div>
-<p class="foot">Rule-based, not investment advice. Tax figures are estimates; you place any trade yourself.</p>
+<p class="foot">Analysis, not investment advice. You place any trade yourself.</p>
 </div></section>
 
 <section id="holdings" hidden><div class="wrap">
 <h2>Holdings</h2>
+<p class="lede" id="niftyLine"></p>
 <div id="holdTable"></div>
+<form class="form" id="sellForm" hidden>
+ <p id="sellHead"></p>
+ <label>Quantity sold<input id="sQty" required type="number" min="0" step="any" inputmode="decimal"></label>
+ <label>Sell price (₹)<input id="sPrice" required type="number" min="0" step="any" inputmode="decimal"></label>
+ <label>Sell date<input id="sDate" required type="date"></label>
+ <div class="act"><button class="pri">Save sale</button><button type="button" id="sellCancel">Cancel</button></div>
+</form>
+<details id="soldBox" hidden><summary id="soldSum">Past sales</summary><div id="soldTable"></div></details>
 <details id="addBox"><summary id="addSum">Add a purchase</summary>
 <form class="form" id="lotForm">
  <label>Symbol<input id="fSym" required placeholder="INFY" autocomplete="off" autocapitalize="characters"></label>
@@ -57,10 +66,12 @@
 </div></section>
 
 <section id="track" hidden><div class="wrap">
-<h2>Track record</h2>
-<p class="lede">Every suggestion is logged after the close, whether or not you act on it, and judged after 6 months, the time frame its signals look at. A buy passes if it beat the Nifty; a switch passes if the stock bought beat the one sold. Either fails early if the stock falls 15% from its price that day. Until then, you can see whether it's ahead or behind so far.</p>
+<h2>Report card</h2>
+<p class="lede">Each buy idea is followed as if you bought it, whether or not you did, until a sell rule closes it: the close falls 10% below the buy price, or, once it's up 15%, 10% below its best close, or the trend turns to Sell for most of a month. A closed idea is a win if it sold above its buy price. No time limit.</p>
 <p id="trackSum"></p>
+<div id="trackOpen"></div>
 <div id="trackTable"></div>
+<div id="trackLog"></div>
 </div></section>
 
 <section id="connect" hidden><div class="wrap">
@@ -78,7 +89,6 @@
 <footer><div class="wrap"><button type="button" class="sm" id="gForget" hidden>Disconnect this browser</button></div></footer>
 <div id="toast" role="status" aria-live="polite" hidden><span></span><button type="button">Undo</button></div>
 <script src="analysis.js"></script>
-<script src="trade.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
