@@ -88,3 +88,8 @@ form.cashf{margin:12px 0 0;max-width:460px;color:var(--ink)}
 .trade ul{margin:8px 0 0;padding-left:18px}.trade li{margin:3px 0}.trade p{margin:8px 0 0}.trade .also{font-size:14px;color:var(--mut)}
 .chip.Hold,.chip.None{background:var(--hold)}.chip.Switch{background:var(--slate)}
 #watch,#track{margin-top:28px}.fig small{font-size:14px;font-weight:500}
+#plan h3{margin:22px 0 10px}.bar{display:flex;height:16px;border-radius:999px;overflow:hidden;background:var(--line)}
+.bar span{display:block;height:100%}.b1{background:var(--buy)}.b2{background:var(--slate)}.b3{background:var(--hold)}
+.legend{margin:8px 0 0;font-size:14px}.legend .k{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 12px}.legend .k:first-child{margin-left:0}.legend small{color:var(--mut)}
+#actList .trade{margin-bottom:10px}ul.notes{margin:12px 0 0;padding-left:18px;color:var(--mut)}ul.notes li{margin:4px 0}
+label.chk{display:flex;gap:8px;align-items:center;min-height:44px}#planBox{margin-top:16px}

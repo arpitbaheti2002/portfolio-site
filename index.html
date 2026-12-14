@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>My holdings</title>
+<title>My portfolio</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><div class="wrap">
-<h1>My holdings</h1>
+<h1>My portfolio</h1>
 <div class="figs" id="figs"></div>
 <form class="form cashf" id="cashForm" hidden>
  <label>Cash available (₹)<input id="cashIn" type="number" min="0" step="any" inputmode="decimal" required></label>
@@ -21,13 +21,24 @@
 </div></header>
 
 <main>
-<section id="trades" hidden><div class="wrap">
-<h2>Today's idea</h2>
-<p class="lede">Each weekday at the 9:15 AM open, from the last finished day. At most one new buy a week, sized to cash that isn't already set aside, with a plain call on whether to buy now or wait for a dip. Every buy idea is then followed until a sell idea closes it. A holding is sold to fund a buy only when cash can't cover it, and then only the shares needed: never a stock bought in the last 6 months or one the report card is still following, at most once a month, and at most one sale at a loss in any 3 months.</p>
-<div id="tradeList"></div>
-<p class="foot">Analysis, not investment advice. You place any trade yourself.</p>
+<section id="plan" hidden><div class="wrap">
+<h2>Your plan</h2>
+<p class="lede">Most of your money sits in a Nifty 50 ETF, and the rest in your own stocks. The plan speaks up only when something is worth doing: idle cash to put in, a split far off target, tax to save before 31 March, or a stock that has broken down for months. You place every trade yourself.</p>
+<div id="splitBar"></div>
+<h3>What to do</h3>
+<div id="actList"></div>
+<p class="foot" id="taxLine"></p>
+<details id="planBox"><summary>Change the plan</summary>
+<form class="form" id="planForm">
+ <label>Index share of your money (%)<input id="pTarget" type="number" min="0" max="100" step="1" required></label>
+ <label>Index ETF symbol<input id="pCore" required autocomplete="off" autocapitalize="characters"></label>
+ <label>Cash to keep aside (₹)<input id="pReserve" type="number" min="0" step="any" inputmode="decimal"></label>
+ <label>Most in one stock (%)<input id="pCap" type="number" min="1" max="100" step="1" required></label>
+ <div class="act"><button class="pri">Save plan</button></div>
+</form>
+<p class="foot">Rules: idle cash goes into the index in 3 monthly parts. The split is corrected with new cash first; a sale is suggested only when it's free of tax. Losses are booked only to cut tax, and you buy the shares back. Analysis, not investment advice.</p>
+</details>
 </div></section>
-
 <section id="holdings" hidden><div class="wrap">
 <h2>Holdings</h2>
 <p class="lede" id="niftyLine"></p>
@@ -46,6 +57,7 @@
  <label>Quantity<input id="fQty" required type="number" min="0" step="any" inputmode="decimal"></label>
  <label>Buy price (₹)<input id="fPrice" required type="number" min="0" step="any" inputmode="decimal"></label>
  <label>Buy date<input id="fDate" required type="date"></label>
+ <label class="chk"><input id="fPaid" type="checkbox" checked> Paid from cash</label>
  <div class="act"><button class="pri" id="fAdd">Add</button><button type="button" id="fCancel" hidden>Cancel</button></div>
 </form>
 </details>
@@ -53,9 +65,8 @@
 
 <section id="watch" hidden><div class="wrap">
 <h2>Watchlist</h2>
-<p class="lede">Stocks you add, plus large NSE companies the daily scan picks out. Buy verdicts come first.</p>
+<p class="lede">Stocks you might want to own one day, with the past year against the Nifty. The plan suggests your own picks only when your stocks are below their share.</p>
 <div id="watchTable"></div>
-<p class="foot">Each weekday at the 9:15 AM open, the scan looks at the last finished day and adds a stock that hit a new 12-month high or low, moved 4% or more in a day, or traded at least 3 times its usual volume. It drops a stock after 10 trading days with nothing new. Press Keep to hold one on the list. <span id="scanNote"></span></p>
 <details id="watchBox"><summary>Add a stock to watch</summary>
 <form class="form" id="watchForm">
  <label>Symbol<input id="wSym" required placeholder="TCS" autocomplete="off" autocapitalize="characters"></label>
@@ -64,16 +75,6 @@
 </form>
 </details>
 </div></section>
-
-<section id="track" hidden><div class="wrap">
-<h2>Report card</h2>
-<p class="lede">Each buy idea is followed as if you bought it, whether or not you did, until a sell rule closes it: the close falls 10% below the buy price, or, once it's up 15%, 10% below its best close, or the trend turns to Sell for most of a month. A closed idea is a win if it sold above its buy price. No time limit.</p>
-<p id="trackSum"></p>
-<div id="trackOpen"></div>
-<div id="trackTable"></div>
-<div id="trackLog"></div>
-</div></section>
-
 <section id="connect" hidden><div class="wrap">
 <h2>Connect your data</h2>
 <p class="lede">Your holdings live in your private GitHub repo. Paste a fine-grained token that can read and write only <code>portfolio-data</code>. It stays in this browser and is sent only to GitHub.</p>
@@ -88,7 +89,6 @@
 
 <footer><div class="wrap"><button type="button" class="sm" id="gForget" hidden>Disconnect this browser</button></div></footer>
 <div id="toast" role="status" aria-live="polite" hidden><span></span><button type="button">Undo</button></div>
-<script src="analysis.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
