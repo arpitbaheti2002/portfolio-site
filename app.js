@@ -46,7 +46,7 @@ async function loadAll(){
 }
 function syncLine(){
  const up=M&&M.updated?new Date(M.updated):null;
- setSync(up?`Prices last updated ${up.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}. They refresh every weekday at 5:15 PM.`:'No prices yet. They arrive with the next daily update.');
+ setSync(up?`Prices last updated ${up.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}. They refresh every weekday at the 9:15 AM open, using the last finished day.`:'No prices yet. They arrive with the next daily update.');
 }
 /* Only lots, cash, the watchlist and watchSkip are changed here; settings in the file are kept as they are. */
 function save(mut,msg,after){
@@ -127,7 +127,7 @@ const sp=x=>x==null?'':(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';
 function winRate(){const s=TR&&TR.version===2&&TR.summary;return s&&s.closed?`${Math.round(s.winRate*100)}% <small>${s.wins} of ${s.closed}</small>`:'<small>No idea sold yet</small>'}
 function renderTrack(){
  const S=TR&&TR.version===2&&TR.state,s=TR&&TR.summary;
- if(!S){$('trackSum').textContent='The report card starts after the next weekday close, around 5:15 PM.';$('trackOpen').innerHTML=$('trackTable').innerHTML=$('trackLog').innerHTML='';return}
+ if(!S){$('trackSum').textContent='The report card starts with the next weekday run at the 9:15 AM open.';$('trackOpen').innerHTML=$('trackTable').innerHTML=$('trackLog').innerHTML='';return}
  const O=S.positions||[],C=(S.closed||[]).slice().reverse(),pd=S.pending,now=ixNow();
  $('trackSum').textContent=(s.closed?`${s.wins} of ${s.closed} closed ideas made money, a win rate of ${Math.round(s.winRate*100)}%, with an average return of ${sp(s.avgReturn)}.`:
   'No idea has been sold yet, so there is no win rate yet. An idea stays open until a sell rule closes it.')+
@@ -144,9 +144,9 @@ function renderTrack(){
 /* Today's idea, written by the daily job. */
 function renderTrades(){
  const t=TR&&TR.version===2&&TR.today;
- if(!t){$('tradeList').innerHTML='<p class="mut">The first idea comes after the next weekday close, around 5:15 PM.</p>';return}
+ if(!t){$('tradeList').innerHTML='<p class="mut">The first idea comes with the next weekday run at the 9:15 AM open.</p>';return}
  const chip={Buy:'Buy',Sell:'Sell',Bought:'Buy',Lapsed:'None',Waiting:'Hold',None:'None'},lbl={None:'No action'};
- $('tradeList').innerHTML=`<p class="mut">From the ${fdate(t.date)} close. Free cash ${inr(t.free)}${t.committed?`, after ${inr(t.committed)} set aside for open ideas in stocks you don't hold`:''}.</p>`+
+ $('tradeList').innerHTML=`<p class="mut">Based on the ${fdate(t.date)} close. Free cash ${inr(t.free)}${t.committed?`, after ${inr(t.committed)} set aside for open ideas in stocks you don't hold`:''}.</p>`+
   t.events.map(e=>`<div class="trade"><span class="chip ${chip[e.kind]||'None'}">${lbl[e.kind]||esc(e.kind)}</span><div><b>${esc(e.text)}</b>${e.detail?`<p>${esc(e.detail)}</p>`:''}${e.why&&e.why.length?`<ul>${e.why.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}</div></div>`).join('');
 }
 function renderSold(){const X=(Array.isArray(P.sold)?P.sold:[]).slice().sort((a,b)=>a.sellDate<b.sellDate?1:-1);

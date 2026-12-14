@@ -23,7 +23,7 @@
 <main>
 <section id="trades" hidden><div class="wrap">
 <h2>Today's idea</h2>
-<p class="lede">After each weekday close. At most one new buy a week, sized to cash that isn't already set aside, with a plain call on whether to buy now or wait for a dip. Every buy idea is then followed until a sell idea closes it.</p>
+<p class="lede">Each weekday at the 9:15 AM open, from the last finished day. At most one new buy a week, sized to cash that isn't already set aside, with a plain call on whether to buy now or wait for a dip. Every buy idea is then followed until a sell idea closes it.</p>
 <div id="tradeList"></div>
 <p class="foot">Analysis, not investment advice. You place any trade yourself.</p>
 </div></section>
@@ -55,7 +55,7 @@
 <h2>Watchlist</h2>
 <p class="lede">Stocks you add, plus large NSE companies the daily scan picks out. Buy verdicts come first.</p>
 <div id="watchTable"></div>
-<p class="foot">After each weekday close, the scan adds a stock that hit a new 12-month high or low, moved 4% or more in a day, or traded at least 3 times its usual volume. It drops a stock after 10 trading days with nothing new. Press Keep to hold one on the list. <span id="scanNote"></span></p>
+<p class="foot">Each weekday at the 9:15 AM open, the scan looks at the last finished day and adds a stock that hit a new 12-month high or low, moved 4% or more in a day, or traded at least 3 times its usual volume. It drops a stock after 10 trading days with nothing new. Press Keep to hold one on the list. <span id="scanNote"></span></p>
 <details id="watchBox"><summary>Add a stock to watch</summary>
 <form class="form" id="watchForm">
  <label>Symbol<input id="wSym" required placeholder="TCS" autocomplete="off" autocapitalize="characters"></label>
