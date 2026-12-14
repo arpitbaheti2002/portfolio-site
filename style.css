@@ -54,3 +54,22 @@ footer{padding:28px 0 60px;color:var(--mut);font-size:14px}
 .conn{max-width:520px}
 td small{font-size:13px}
 header{padding-bottom:22px}
+.chip{display:inline-block;min-height:32px;padding:3px 12px;border-radius:999px;border:0;font-weight:700;font-size:14px;color:light-dark(#fff,#070f26);background:var(--hold);cursor:pointer}
+.chip.Buy{background:var(--buy)}.chip.Sell{background:var(--sell)}span.chip{cursor:default}
+.mut{color:var(--mut);font-size:13px}
+tr.ana td{background:var(--panel);padding:0}
+.anabox{padding:16px 18px}
+.verdict{margin:0 0 10px;font-size:16px}
+svg.cand{display:block;width:100%;height:auto;max-height:280px;margin:4px 0 8px}
+.cand .grid line{stroke:var(--line)}.cand text{fill:var(--mut);font-size:11px}
+.cand .wk{stroke:var(--mut);stroke-width:1}.cand .cu{fill:var(--buy)}.cand .cd{fill:var(--sell)}
+.cand path{fill:none;stroke-width:1.8}.cand path.ma1{stroke:var(--slate)}.cand path.ma2{stroke:var(--ink);stroke-dasharray:5 4}
+.cand text.lab{font-size:12px;font-weight:700}.cand text.ma1{fill:var(--slate)}.cand text.ma2{fill:var(--ink)}
+.reasons{list-style:none;padding:0;margin:8px 0 0}
+.reasons li{padding:7px 0 7px 28px;position:relative;border-top:1px solid var(--line);font-size:15px}
+.reasons li::before{position:absolute;left:0;top:7px;font-weight:700;width:22px;text-align:center}
+.reasons .p::before{content:"✓";color:var(--buy)}.reasons .m::before{content:"!";color:var(--sell)}.reasons .z::before{content:"–";color:var(--hold)}
+.reasons small{display:block;color:var(--mut);font-size:12px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.foot{font-size:13px;color:var(--mut);margin:10px 0 0}
+@media(max-width:600px){tr.ana td{padding:0!important}tr.ana td::before{display:none}}
