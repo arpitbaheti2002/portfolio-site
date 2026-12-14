@@ -31,7 +31,7 @@ const why=e=>e.status===401?'GitHub turned the token down. It may be wrong or ex
 async function loadPortfolio(){
  try{const j=await (await gh('/contents/portfolio.json')).json();P=JSON.parse(b64d(j.content));sha=j.sha}
  catch(e){if(e.status!==404)throw e;await gh('');P={cash:0,lots:[],watch:[],settings:{}};sha=null}
- P.lots=P.lots||[];P.watch=Array.isArray(P.watch)?P.watch:[];
+ P.lots=P.lots||[];P.watch=Array.isArray(P.watch)?P.watch:[];P.bonds=Array.isArray(P.bonds)?P.bonds:[];
 }
 async function loadMarket(){
  try{M=await (await gh('/contents/data/market.json',{accept:'application/vnd.github.raw+json'})).json();loadedAt=Date.now()}
@@ -103,6 +103,13 @@ function holdingsOf(){
   h.last=lastPrice(h.sym);h.value=h.last!=null?h.qty*h.last:null;h.pl=h.value!=null?h.value-h.cost:null;h.isCore=h.sym===core;h.news=(stock(h.sym)||{}).news||[];
   h.lots.forEach(l=>{l.gain=h.last!=null?(h.last-l.price)*l.qty:null;l.lt=isLT(l.date,today())});return h}).sort((a,b)=>(b.value??b.cost)-(a.value??a.cost))}
 
+/* Bonds are held to maturity: they pay interest every year and the face value back at the end.
+   No live price comes for them, so their value is the last price you entered. */
+function bondsOf(){const t=dOf(today());
+ return (P.bonds||[]).filter(b=>b&&b.id).map(b=>{const qty=+b.qty,face=+b.face||1000,price=+b.price,mark=+b.mark||price;
+  return{...b,qty,face,price,mark,cost:qty*price,value:qty*mark,gain:qty*(mark-price),interest:qty*face*(+b.coupon||0)/100,back:qty*face,days:b.maturity?Math.round((dOf(b.maturity)-t)/864e5):null}})
+  .sort((a,b)=>(a.maturity||'9')<(b.maturity||'9')?-1:1)}
+
 /* The same money in the Nifty: each buy puts the same amount in on the same day, each sale takes the same amount out. */
 function vsNifty(H){const now=ixNow();if(!now)return null;let units=0,val=0,sales=0;
  for(const h of H){h.nifty=0;let ok=true;for(const l of h.lots){const n=ixAt(l.date);if(!n){ok=false;break}h.nifty+=l.qty*l.price/n*now}
@@ -114,7 +121,8 @@ function vsNifty(H){const now=ixNow();if(!now)return null;let units=0,val=0,sale
 function review(H){
  const PL=plan(),core=norm(PL.core),cash=Math.max(0,+P.cash||0),coreH=H.filter(h=>h.isCore),satH=H.filter(h=>!h.isCore);
  const coreVal=coreH.reduce((a,h)=>a+(h.value??h.cost),0),satVal=satH.reduce((a,h)=>a+(h.value??h.cost),0),worth=coreVal+satVal+cash;
- const R={PL,core,cash,coreVal,satVal,worth,acts:[],notes:[],flags:{}};if(!worth)return R;
+ const B=bondsOf(),bondVal=B.reduce((a,b)=>a+b.value,0),total=worth+bondVal;
+ const R={PL,core,cash,coreVal,satVal,worth,B,bondVal,total,acts:[],notes:[],flags:{}};if(!worth)return R;
  const idle=Math.max(0,cash-(+PL.reserve||0)),price=lastPrice(core),now=new Date(),thisMonth=isoOf(now).slice(0,8)+'01';
  const satTarget=(100-PL.coreTarget)/100,satPct=satVal/worth,corePct=coreVal/worth;
 
@@ -177,19 +185,27 @@ function review(H){
   lines:[...hv.map(x=>`Sell ${num(x.q)} ${x.h.sym}: these come out of your oldest shares, a long-term gain of ${inr(x.g)}.`),
    `Buy back the next trading day, or put the money into ${core} if your stocks are above plan. This raises the price you paid, so less tax later.`],when:`By ${fdate(fyEnd)}`});
 
+ // Bonds: kept out of the split and held to maturity. The plan speaks up as one comes due.
+ for(const b of B){if(b.days==null||b.days>90)continue;
+  R.acts.push({kind:'Bond',title:b.days>=0?`Your ${b.name} pays back ${inr(b.back)} on ${fdate(b.maturity)}`:`Your ${b.name} was due to pay back ${inr(b.back)} on ${fdate(b.maturity)}`,
+   lines:[`Nothing to do until the money reaches your bank account. Then press Matured on the bond below, and the ${inr(b.back)} joins your cash.`,
+    `From there the plan puts it into ${core} in monthly parts, like any idle cash.`],when:b.days>=0?`In ${b.days} day${b.days===1?'':'s'}`:'Now'})}
+ if(B.length){const yr=B.reduce((a,b)=>a+b.interest,0);
+  R.notes.push(`Your ${B.length===1?'bond':B.length+' bonds'}, worth about ${inr(bondVal)}, ${B.length===1?'pays':'pay'} about ${inr(yr)} a year in interest, taxed at your income-tax slab. The plan holds ${B.length===1?'it':'them'} to maturity and keeps ${B.length===1?'it':'them'} out of the ${PL.coreTarget}/${100-PL.coreTarget} split, as the safe part of your money.`)}
+
  // 4. Each of your stocks: over the cap, or a breakdown worth a look.
- for(const h of satH){const f=[];if((h.value??h.cost)>PL.cap/100*worth)f.push({k:'cap',t:`Over ${PL.cap}% of your money, so the plan won't add more.`});
+ for(const h of satH){const f=[];if((h.value??h.cost)>PL.cap/100*total)f.push({k:'cap',t:`Over ${PL.cap}% of your money, so the plan won't add more.`});
   const b=breakdown(h.sym);if(b){f.push({k:'check',t:`Down ${Math.abs(b.dd*100).toFixed(0)}% from its 12-month high, under its 10-month average for 3 months, and ${Math.abs((b.r-b.ir)*100).toFixed(0)} points behind the Nifty over a year.`});
    R.acts.push({kind:'Check',title:`Check ${h.sym}'s business`,lines:[f[f.length-1].t,`Prices can't say why. Read its latest quarterly results and the news below. If the reason you bought it no longer holds, selling is reasonable. If it still holds, keep it. Either way the plan won't add to it while it's like this.`],when:'When you have 20 minutes',sym:h.sym,news:h.news.slice(0,3)})}
   if(f.length)R.flags[h.sym]=f}
  return R}
 
-const ord={Buy:0,Tax:1,Move:2,Check:3},chipOf={Buy:'Buy',Tax:'Hold',Move:'Hold',Check:'Sell'},lblOf={Buy:'Invest',Tax:'Tax',Move:'Rebalance',Check:'Check'};
+const ord={Buy:0,Tax:1,Bond:2,Move:3,Check:4},chipOf={Buy:'Buy',Tax:'Hold',Bond:'Hold',Move:'Hold',Check:'Sell'},lblOf={Buy:'Invest',Tax:'Tax',Bond:'Bond',Move:'Rebalance',Check:'Check'};
 const newsList=N=>N&&N.length?`<ul class="news">${N.map(n=>`<li><a href="${/^https:\/\//.test(n.u)?esc(n.u):'#'}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a> <small>${esc(n.s||'')}${n.at?' · '+esc(fdate(n.at.slice(0,10))):''}</small></li>`).join('')}</ul>`:'';
 function renderPlan(R){
  const PL=R.PL,w=R.worth||1,seg=(v,c,l)=>v>0?`<span class="${c}" style="width:${(v/w*100).toFixed(2)}%" title="${esc(l)}"></span>`:'';
  $('splitBar').innerHTML=`<div class="bar">${seg(R.coreVal,'b1','Index')}${seg(R.satVal,'b2','Your stocks')}${seg(R.cash,'b3','Cash')}</div>
-  <p class="legend"><span class="k b1"></span>Index ${Math.round(R.coreVal/w*100)}% <small>plan ${PL.coreTarget}%</small> <span class="k b2"></span>Your stocks ${Math.round(R.satVal/w*100)}% <small>plan ${100-PL.coreTarget}%</small> <span class="k b3"></span>Cash ${Math.round(R.cash/w*100)}%</p>`;
+  <p class="legend"><span class="k b1"></span>Index ${Math.round(R.coreVal/w*100)}% <small>plan ${PL.coreTarget}%</small> <span class="k b2"></span>Your stocks ${Math.round(R.satVal/w*100)}% <small>plan ${100-PL.coreTarget}%</small> <span class="k b3"></span>Cash ${Math.round(R.cash/w*100)}%</p>${R.bondVal?`<p class="legend"><span class="k b4"></span>Bonds ${inr(R.bondVal)} <small>${Math.round(R.bondVal/R.total*100)}% of everything, the safe part, outside this split</small></p>`:''}`;
  const A=R.acts.slice().sort((a,b)=>ord[a.kind]-ord[b.kind]);
  $('actList').innerHTML=(A.length?A.map(a=>`<div class="trade"><span class="chip ${chipOf[a.kind]}">${lblOf[a.kind]}</span><div><b>${esc(a.title)}</b> <span class="amt">${esc(a.when)}</span>
   <ul>${a.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${a.news&&a.news.length?`<p class="also">Recent news</p>${newsList(a.news)}`:''}</div></div>`).join(''):
@@ -204,8 +220,8 @@ function render(){
  const on=!!P;for(const id of ['plan','holdings','watch'])$(id).hidden=!on;$('connect').hidden=on;$('gForget').hidden=!conn;
  if(!on){$('figs').innerHTML='';return}
  const H=holdingsOf(),R=review(H),vn=vsNifty(H),vd=vn?vn.val-vn.shadow:0;
- const cost=H.reduce((a,h)=>a+h.cost,0),val=H.reduce((a,h)=>a+(h.value??h.cost),0),pl=H.reduce((a,h)=>a+(h.pl??0),0),pcost=H.reduce((a,h)=>a+(h.pl!=null?h.cost:0),0);
- $('figs').innerHTML=[[inr(R.worth),'Total, with cash'],[inr(val),'Invested now'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')],
+ const cost=H.reduce((a,h)=>a+h.cost,0),val=H.reduce((a,h)=>a+(h.value??h.cost),0)+R.bondVal,pl=H.reduce((a,h)=>a+(h.pl??0),0),pcost=H.reduce((a,h)=>a+(h.pl!=null?h.cost:0),0);
+ $('figs').innerHTML=[[inr(R.total||R.worth),'Total, with cash'],[inr(val),'Invested now'+(R.bondVal?', with bonds':'')],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain on stocks'+(pcost?' '+pct(pl/pcost*100):'')],
   [inr(+P.cash||0),'Cash <button type="button" class="lnk" id="cashEdit">Edit</button>'],
   ...(vn&&vn.shadow>0?[[`<span class="${vd>=0?'g':'l'}">${inr(Math.abs(vd))}</span> <small>${Math.abs((vn.val/vn.shadow-1)*100).toFixed(1)}%</small>`,(vd>=0?'Ahead of':'Behind')+' the Nifty 50']]:[])]
   .map(([v,k])=>`<div class="fig"><b>${v}</b><span>${k}</span></div>`).join('');
@@ -216,16 +232,24 @@ function render(){
  `<table class="stack"><thead><tr><th>Stock</th><th class="n">Qty</th><th class="n">Avg price</th><th class="n">Last price</th><th class="n">Value</th><th class="n">Gain</th><th class="n">Share</th><th>Plan</th><th></th></tr></thead><tbody>${H.map(h=>`
   <tr class="row"><td><b>${esc(h.sym)}</b></td><td class="n">${qn(h.qty)}</td><td class="n">${inr(h.avg,2)}</td><td class="n">${h.last!=null?inr(h.last,2):M&&M.errors&&M.errors[h.sym]?'No live price':'Waiting'}</td><td class="n">${h.value!=null?inr(h.value):inr(h.cost)+' <small>at cost</small>'}</td>
   <td class="n ${h.pl>=0?'up':'dn'}">${h.pl!=null?inr(h.pl)+' <small>'+pct(h.pl/h.cost*100)+'</small>':''}${h.nifty?`<small class="sub">Same in Nifty ${pct((h.nifty/h.cost-1)*100)}</small>`:''}</td>
-  <td class="n">${R.worth?Math.round((h.value??h.cost)/R.worth*100)+'%':''}</td><td>${flag(h)}</td>
+  <td class="n">${R.total?Math.round((h.value??h.cost)/R.total*100)+'%':''}</td><td>${flag(h)}</td>
   <td class="btns"><button type="button" class="sm" data-sell="${esc(h.sym)}">Sold</button> <button type="button" class="sm" data-open="${esc(h.sym)}" aria-expanded="${open.has(h.sym)}">${open.has(h.sym)?'Hide':h.lots.length+' purchase'+(h.lots.length>1?'s':'')}</button></td></tr>
-  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}<small class="sub">${l.lt?'Long-term':'Long-term from '+esc(fdate(isoOf(ltFrom(l.date))))}</small></td><td class="n">${qn(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join('')+(h.news.length?`<tr class="lot"><td colspan="9">${newsList(h.news.slice(0,3))}</td></tr>`:''):''}`).join('')}</tbody></table>`;
- renderSold();renderWatch();
+  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}<small class="sub">${l.lt?'Long-term':'Long-term from '+esc(fdate(isoOf(ltFrom(l.date))))}</small></td><td class="n">${qn(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td></td><td class="btns"><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join('')+(h.news.length?`<tr class="lot"><td colspan="9">${newsList(h.news.slice(0,3))}</td></tr>`:''):''}`).join('')}</tbody></table>`;
+ renderBonds(R);renderSold();renderWatch();
 }
+function renderBonds(R){const B=R.B||[];
+ $('bondTable').innerHTML=!B.length?'<div class="empty">No bonds. Add one below if you buy one.</div>':
+ `<table class="stack"><thead><tr><th>Bond</th><th class="n">Qty</th><th class="n">Bought at</th><th class="n">Last price</th><th class="n">Value</th><th class="n">Interest a year</th><th>Pays back</th><th></th></tr></thead><tbody>${B.map(b=>`
+  <tr class="row"><td><b>${esc(b.name)}</b>${b.isin?`<small class="sub">${esc(b.isin)}</small>`:''}</td><td class="n">${qn(b.qty)}</td><td class="n">${inr(b.price,2)}</td>
+  <td class="n">${inr(b.mark,2)}${b.markDate?`<small class="sub">as of ${esc(fdate(b.markDate))}</small>`:''}</td><td class="n">${inr(b.value)}</td>
+  <td class="n">${inr(b.interest)}${b.coupon?`<small class="sub">${esc(b.coupon)}% on ${inr(b.face)}</small>`:''}</td>
+  <td>${b.maturity?`${inr(b.back)} on ${fdate(b.maturity)}`:''}</td>
+  <td class="btns"><button type="button" class="sm" data-bedit="${esc(b.id)}">Edit</button> <button type="button" class="sm" data-bmat="${esc(b.id)}">Matured</button> <button type="button" class="sm" data-bdel="${esc(b.id)}">Delete</button></td></tr>`).join('')}</tbody></table>`}
 function renderSold(){const X=(Array.isArray(P.sold)?P.sold:[]).slice().sort((a,b)=>a.sellDate<b.sellDate?1:-1);
  $('soldBox').hidden=!X.length;if(!X.length)return;$('soldSum').textContent=`Past sales (${X.length})`;
  $('soldTable').innerHTML=`<table class="stack"><thead><tr><th>Stock</th><th>Bought</th><th>Sold</th><th class="n">Gain</th><th class="n">Nifty</th><th></th></tr></thead><tbody>${X.map(x=>{const a=ixAt(x.buyDate),b=ixAt(x.sellDate),g=x.qty*(x.sellPrice-x.buyPrice);
   return `<tr class="row"><td><b>${esc(x.sym)}</b> <small>${qn(x.qty)}</small></td><td>${fdate(x.buyDate)} <small class="sub">${inr(x.buyPrice,2)}</small></td><td>${fdate(x.sellDate)} <small class="sub">${inr(x.sellPrice,2)}${isLT(x.buyDate,x.sellDate)?' · long-term':' · short-term'}</small></td>
-  <td class="n ${g>=0?'up':'dn'}">${inr(g)} <small>${sp(x.sellPrice/x.buyPrice-1)}</small></td><td class="n">${a&&b?sp(b/a-1):''}</td><td>${x.id?`<button type="button" class="sm" data-unsold="${esc(x.id)}">Remove</button>`:''}</td></tr>`}).join('')}</tbody></table>`}
+  <td class="n ${g>=0?'up':'dn'}">${inr(g)} <small>${sp(x.sellPrice/x.buyPrice-1)}</small></td><td class="n">${a&&b?sp(b/a-1):''}</td><td class="btns">${x.id?`<button type="button" class="sm" data-unsold="${esc(x.id)}">Remove</button>`:''}</td></tr>`}).join('')}</tbody></table>`}
 /* Your own list of stocks you might buy: price, the past year against the Nifty, and news. No signals. */
 function renderWatch(){
  const held=new Set(P.lots.filter(l=>l&&l.sym).map(l=>norm(l.sym)));
@@ -289,6 +313,21 @@ $('sellForm').addEventListener('submit',e=>{e.preventDefault();
 $('sellCancel').onclick=()=>{$('sellForm').hidden=true;sellSym=null};
 $('cashCancel').onclick=()=>{$('cashForm').hidden=true};
 $('fCancel').onclick=()=>{resetLot();$('addBox').open=false};
+let bondId=null;
+const resetBond=()=>{bondId=null;$('bondForm').reset();$('bDate').value=today();$('bFace').value=1000;$('bAdd').textContent='Add';$('bondSum').textContent='Add a bond';$('bCancel').hidden=true;$('bPaidL').hidden=false};
+resetBond();
+$('bondForm').addEventListener('submit',e=>{e.preventDefault();
+ const name=$('bName').value.trim().slice(0,60),isin=$('bIsin').value.trim().toUpperCase().slice(0,12),qty=+$('bQty').value,face=+$('bFace').value||1000,price=+$('bPrice').value,date=$('bDate').value,
+  coupon=+$('bCoupon').value,maturity=$('bMat').value,mark=$('bMark').value===''?null:+$('bMark').value;
+ if(!name){toast('Give the bond a name, such as the one on your statement.');return}
+ if(!(qty>0)||!(price>0)||!date||date>today()){toast('Fill in quantity, buy price and a buy date up to today.');return}
+ if(!(coupon>=0&&coupon<50)||!maturity||maturity<=date){toast('Fill in the interest rate and a maturity date after the buy date.');return}
+ const was=bondId,id=was||newId(),old=was?(P.bonds||[]).find(x=>x.id===was):null;
+ const b={id,name,...(isin?{isin}:{}),qty,face,price,date,coupon,maturity,mark:mark>0?mark:(old?old.mark:price),markDate:mark>0&&(!old||mark!==+old.mark)?today():(old&&old.markDate)||date};
+ const paid=!was&&$('bPaid').checked?Math.round(qty*price*100)/100:0;
+ save(p=>{p.bonds=Array.isArray(p.bonds)?p.bonds:[];const i=p.bonds.findIndex(x=>x.id===id);if(i>=0)p.bonds[i]=b;else p.bonds.push(b);if(paid)p.cash=Math.round(Math.max(0,(+p.cash||0)-paid)*100)/100},`${was?'Edit':'Add'} bond ${name}`,
+  ()=>{resetBond();$('bondBox').open=false;toast(was?`Updated ${name}.`:`Added ${name}${paid?` and took ${inr(paid)} from your cash`:''}.`)})});
+$('bCancel').onclick=()=>{resetBond();$('bondBox').open=false};
 
 $('connForm').addEventListener('submit',e=>{e.preventDefault();
  conn={owner:$('gOwner').value.trim(),repo:$('gRepo').value.trim(),token:$('gToken').value.trim()};
@@ -307,6 +346,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   $('fAdd').textContent='Save';$('addSum').textContent='Edit purchase';$('fCancel').hidden=false;$('addBox').open=true;$('fSym').focus()}
  else if(b.dataset.sell){const sym=b.dataset.sell,have=P.lots.filter(x=>x&&norm(x.sym)===sym).reduce((a,l)=>a+ +l.qty,0);if(!have)return;sellSym=sym;
   $('sellHead').textContent=`Sold ${sym}: you hold ${qn(have)}. A sale comes out of your oldest shares first, as your broker does.`;$('sQty').value=have;$('sQty').max=have;$('sPrice').value=lastPrice(sym)??'';$('sDate').value=today();$('sellForm').hidden=false;$('sQty').focus()}
+ else if(b.dataset.bedit){const x=(P.bonds||[]).find(y=>y.id===b.dataset.bedit);if(!x)return;bondId=x.id;
+  $('bName').value=x.name||'';$('bIsin').value=x.isin||'';$('bQty').value=x.qty;$('bFace').value=x.face||1000;$('bPrice').value=x.price;$('bDate').value=x.date;$('bCoupon').value=x.coupon??'';$('bMat').value=x.maturity||'';$('bMark').value=x.mark??'';
+  $('bAdd').textContent='Save';$('bondSum').textContent='Edit bond';$('bCancel').hidden=false;$('bPaidL').hidden=true;$('bondBox').open=true;$('bMark').focus()}
+ else if(b.dataset.bmat){const x=(P.bonds||[]).find(y=>y.id===b.dataset.bmat);if(!x)return;const back=Math.round(+x.qty*(+x.face||1000)*100)/100;
+  save(p=>{p.bonds=(p.bonds||[]).filter(y=>y.id!==x.id);p.cash=Math.round(((+p.cash||0)+back)*100)/100},`Bond ${x.name} matured`,
+   ()=>toast(`${x.name} paid back: ${inr(back)} added to your cash.`,()=>save(p=>{(p.bonds=Array.isArray(p.bonds)?p.bonds:[]).push(x);p.cash=Math.round(((+p.cash||0)-back)*100)/100},`Undo ${x.name} maturity`)))}
+ else if(b.dataset.bdel){const x=(P.bonds||[]).find(y=>y.id===b.dataset.bdel);if(!x)return;
+  save(p=>{p.bonds=(p.bonds||[]).filter(y=>y.id!==x.id)},`Delete bond ${x.name}`,()=>toast(`Deleted ${x.name}. Cash is unchanged.`,()=>save(p=>{(p.bonds=Array.isArray(p.bonds)?p.bonds:[]).push(x)},`Restore bond ${x.name}`)))}
  else if(b.dataset.unsold){const x=(P.sold||[]).find(y=>y.id===b.dataset.unsold);if(!x)return;
   save(p=>{p.sold=(p.sold||[]).filter(y=>y.id!==x.id)},`Remove ${x.sym} sale record`,()=>toast(`Removed the ${x.sym} sale record. Holdings and cash are unchanged.`,()=>save(p=>{(p.sold=Array.isArray(p.sold)?p.sold:[]).push(x)},`Restore ${x.sym} sale record`)))}
  else if(b.dataset.del){const l=P.lots.find(x=>x.id===b.dataset.del);if(!l)return;

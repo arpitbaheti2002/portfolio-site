@@ -23,7 +23,7 @@
 <main>
 <section id="plan" hidden><div class="wrap">
 <h2>Your plan</h2>
-<p class="lede">Most of your money sits in a Nifty 50 ETF, and the rest in your own stocks. The plan speaks up only when something is worth doing: idle cash to put in, a split far off target, tax to save before 31 March, or a stock that has broken down for months. You place every trade yourself.</p>
+<p class="lede">Most of your money sits in a Nifty 50 ETF, the rest in your own stocks, and your bonds are kept aside as the safe part. The plan speaks up only when something is worth doing: idle cash to put in, a split far off target, tax to save before 31 March, or a stock that has broken down for months. You place every trade yourself.</p>
 <div id="splitBar"></div>
 <h3>What to do</h3>
 <div id="actList"></div>
@@ -50,6 +50,24 @@
  <label>Sell date<input id="sDate" required type="date"></label>
  <div class="act"><button class="pri">Save sale</button><button type="button" id="sellCancel">Cancel</button></div>
 </form>
+<h3 class="sub3">Bonds</h3>
+<div id="bondTable"></div>
+<details id="bondBox"><summary id="bondSum">Add a bond</summary>
+<form class="form" id="bondForm">
+ <label>Name<input id="bName" required maxlength="60" placeholder="ABC 9% NCD 2030" autocomplete="off"></label>
+ <label>ISIN (optional)<input id="bIsin" maxlength="12" autocomplete="off" autocapitalize="characters"></label>
+ <label>Quantity<input id="bQty" required type="number" min="0" step="any" inputmode="decimal"></label>
+ <label>Face value (₹)<input id="bFace" type="number" min="1" step="any" inputmode="decimal"></label>
+ <label>Buy price (₹)<input id="bPrice" required type="number" min="0" step="any" inputmode="decimal"></label>
+ <label>Buy date<input id="bDate" required type="date"></label>
+ <label>Interest a year (%)<input id="bCoupon" required type="number" min="0" max="50" step="any" inputmode="decimal"></label>
+ <label>Maturity date<input id="bMat" required type="date"></label>
+ <label>Last price (₹, optional)<input id="bMark" type="number" min="0" step="any" inputmode="decimal"></label>
+ <label class="chk" id="bPaidL"><input id="bPaid" type="checkbox" checked> Paid from cash</label>
+ <div class="act"><button class="pri" id="bAdd">Add</button><button type="button" id="bCancel" hidden>Cancel</button></div>
+</form>
+<p class="foot">Bonds have no live price here. Their value is the last price you enter; copy it from your broker now and then. What counts is the interest and the face value you get back at maturity.</p>
+</details>
 <details id="soldBox" hidden><summary id="soldSum">Past sales</summary><div id="soldTable"></div></details>
 <details id="addBox"><summary id="addSum">Add a purchase</summary>
 <form class="form" id="lotForm">
