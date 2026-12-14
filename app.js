@@ -42,20 +42,23 @@ function analyze(sym,data,c0){
  const m=c.map((_,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null),sg=ema(m,9);
  const A={sym,n,last,date:d[n-1],chg:(last/c[n-2]-1)*100,s50,s200,r,m,sg,c,d,reasons:[],score:0,checks:0};
  const yr=c.slice(-250);A.hi=Math.max(...yr);A.lo=Math.min(...yr);
- const add=(v,t)=>{A.score+=v;A.checks++;A.reasons.push({v,t})};
+ const add=(v,h,t)=>{A.score+=v;A.checks++;A.reasons.push({v,h,t})};
  const L=k=>k[n-1];
- if(L(s200)!=null){const up=last>L(s200);add(up?1:-1,`Price is ${Math.abs((last/L(s200)-1)*100).toFixed(1)}% ${up?'above':'below'} its 200-day average, a long-term ${up?'uptrend':'downtrend'}`)}
- else if(L(s50)!=null){const up=last>L(s50);add(up?1:-1,`Price is ${up?'above':'below'} its 50-day average (only ${n} days of data, so no 200-day yet)`)}
+ if(L(s200)!=null){const up=last>L(s200),p=Math.abs((last/L(s200)-1)*100).toFixed(1);add(up?1:-1,'Long run',up?`Going up. Today's price is ${p}% above its average for the past 10 months.`:`Going down. Today's price is ${p}% below its average for the past 10 months.`)}
+ else if(L(s50)!=null){const up=last>L(s50);add(up?1:-1,'Long run',`${up?'Going up':'Going down'}. Today's price is ${up?'above':'below'} its average for the past 2 months. There are only ${n} days of prices, so the 10-month view isn't ready yet.`)}
  if(L(s50)!=null&&L(s200)!=null){const up=L(s50)>L(s200);let x=-1;for(let i=n-1;i>n-11&&i>0;i--){if(s200[i-1]!=null&&(s50[i]>s200[i])!==(s50[i-1]>s200[i-1])){x=n-1-i;break}}
-  add(up?1:-1,x>=0?`50-day average crossed ${up?'above':'below'} the 200-day ${x===0?'today':x+' sessions ago'} (${up?'golden':'death'} cross)`:`50-day average is ${up?'above':'below'} the 200-day`)}
+  const when=x<0?'':x===0?' This changed today.':` This changed ${x} trading day${x>1?'s':''} ago.`;
+  add(up?1:-1,'Last 2 months',(up?'Stronger than the long run. Prices in the last 2 months have been higher than over the past 10 months.':'Weaker than the long run. Prices in the last 2 months have been lower than over the past 10 months.')+when)}
  if(L(m)!=null&&L(sg)!=null){const up=L(m)>L(sg);let fresh=false;for(let i=n-1;i>n-4&&i>0;i--)if(m[i-1]!=null&&sg[i-1]!=null&&(m[i]>sg[i])!==(m[i-1]>sg[i-1]))fresh=true;
-  add(up?1:-1,(up?'MACD is above its signal line, momentum is building':'MACD is below its signal line, momentum is fading')+(fresh?' (crossed in the last 3 sessions)':''))}
- if(L(r)!=null){const v=L(r);if(v<c0.lo)add(1,`RSI ${v.toFixed(0)}: oversold, often near a bounce`);else if(v>c0.hi)add(-1,`RSI ${v.toFixed(0)}: overbought, often near a pullback`);else add(0,`RSI ${v.toFixed(0)}: neither stretched up nor down`)}
+  add(up?1:-1,'Last few weeks',(up?'Picking up speed. The price has been rising faster lately.':'Losing speed. The price has been rising slower, or falling, lately.')+(fresh?' This turned in the last 3 days.':''))}
+ if(L(r)!=null){const v=L(r);if(v<c0.lo)add(1,'Recent drop','Fell a lot, fast. Sharp drops like this often bounce back a little.');else if(v>c0.hi)add(-1,'Recent rise','Rose a lot, fast. Sharp rises like this often cool off a little.');else add(0,'Recent moves','Normal. No sharp rise or drop recently.')}
  A.sig=A.score>=2?'Buy':A.score<=-2?'Sell':'Hold';
  A.stale=daysBetween(A.date,today())>5;
  return A;
 }
 
+function signs(a){const g=a.reasons.filter(r=>r.v>0).length,b=a.reasons.filter(r=>r.v<0).length,pl=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
+ return g&&b?`${pl(g,'good sign')} and ${pl(b,'warning')}`:g?pl(g,'good sign'):b?pl(b,'warning'):'no clear signs either way'}
 function holdings(data,c0){
  const g={};for(const [id,l] of Object.entries(data.lots)){const s=norm(l.sym);(g[s]??={sym:s,lots:[]}).lots.push({id,...l,qty:+l.qty,price:+l.price})}
  return Object.values(g).map(h=>{h.lots.sort((a,b)=>a.date<b.date?-1:1);h.qty=h.lots.reduce((a,l)=>a+l.qty,0);h.cost=h.lots.reduce((a,l)=>a+l.qty*l.price,0);h.avg=h.qty?h.cost/h.qty:0;
@@ -153,17 +156,17 @@ function render(){
 
  const rank=a=>a.none?9:a.sig==='Sell'&&held.has(a.sym)?0:a.sig==='Buy'?1:a.sig==='Hold'?2:3;
  const list=A.sort((x,y)=>rank(x)-rank(y)||(y.score??0)-(x.score??0));
- if(!list.length){$('sigList').innerHTML='<div class="empty">Nothing to score yet. Add a holding or a watchlist stock below.</div>';$('detail').hidden=true}
+ if(!list.length){$('sigList').innerHTML='<div class="empty">Nothing to check yet. Add a holding or a watchlist stock below.</div>';$('detail').hidden=true}
  else{
   if(!sel||!an[sel])sel=list[0].sym;
   $('sigList').innerHTML=list.map(a=>{const h=HM[a.sym];let tx='';
    if(h&&!a.none){const w=waitText(h,c0);tx=a.sig==='Sell'&&w?`<span class="warn">${esc(w)}</span>`:(h.pl<0?`Selling today books a ${inr(-h.pl)} loss, so no tax.`:`If sold today: about ${inr(h.tax)} tax on a ${inr(h.pl)} gain.`)+(h.next?` Long-term from ${fdate(h.next)}.`:' All long-term.')}
    else if(!h&&a.sig==='Buy'&&c0.cash>0)tx=`Your cash covers up to ${num(Math.floor(c0.cash/a.last),0)} shares.`;
-   const top=a.none?'Waiting for prices from the daily update.':!a.reasons.length?`Only ${a.n} days of prices, too few for a signal.`:(a.reasons.find(r=>r.v!==0&&(a.sig==='Buy'?r.v>0:a.sig==='Sell'?r.v<0:true))||a.reasons[0]).t;
+   const top=a.none?'Waiting for prices from the daily update.':!a.reasons.length?`Only ${a.n} days of prices, too few for a signal.`:(t=>t.h+': '+t.t)(a.reasons.find(r=>r.v!==0&&(a.sig==='Buy'?r.v>0:a.sig==='Sell'?r.v<0:true))||a.reasons[0]);
    const nw=a.news[0];
    return `<button type="button" class="sig" data-s="${esc(a.sym)}" aria-current="${a.sym===sel}"><span class="sym">${esc(a.sym)}<small>${h?'Holding':'Watching'}</small></span>
    <span class="pxc">${a.none?'<small>No price yet</small>':`${inr(a.last,2)}<small class="${a.chg>=0?'up':'dn'}">${pct(a.chg)} on ${fdate(a.date)}${a.stale?', out of date':''}</small>`}</span>
-   <span class="chip ${a.none?'none':a.sig}">${a.none?'No data':`${a.sig} <small>${a.score>0?'+':''}${a.score}</small>`}</span>
+   <span class="chip ${a.none?'none':a.sig}">${a.none?'No data':a.sig}</span>
    <span><span class="why">${esc(top)}</span>${tx?`<span class="tx" style="display:block">${tx}</span>`:''}${nw?`<span class="hl">News ${esc(ago(nw.at))}: ${esc(nw.t)}</span>`:''}</span></button>`}).join('');
   renderDetail(c0,HM);
  }
@@ -178,7 +181,7 @@ function render(){
  const W=Object.values(data.watch);
  $('watchList').innerHTML=W.length?W.map(w=>`<li>${esc(norm(w.sym))}${w.note?` <span>${esc(w.note)}</span>`:''}${isDemo?'':`<button type="button" aria-label="Remove ${esc(w.sym)}" data-unwatch="${esc(norm(w.sym))}">×</button>`}</li>`).join(''):'<li style="border-style:dashed;padding:8px 14px">Nothing on your watchlist yet</li>';
  const ideas=W.map(w=>an[norm(w.sym)]).filter(a=>a&&a.sig==='Buy'&&!held.has(a.sym));
- $('ideas').innerHTML=ideas.length?`<h3 style="margin-top:22px">Buy ideas</h3><table><thead><tr><th>Symbol</th><th class="n">Last</th><th class="n">Score</th><th class="n">Your cash covers</th></tr></thead><tbody>${ideas.map(a=>`<tr><td><b>${esc(a.sym)}</b></td><td class="n">${inr(a.last,2)}</td><td class="n">+${a.score}</td><td class="n">${num(Math.floor(c0.cash/a.last),0)} shares</td></tr>`).join('')}</tbody></table>`:'';
+ $('ideas').innerHTML=ideas.length?`<h3 style="margin-top:22px">Buy ideas</h3><table><thead><tr><th>Symbol</th><th class="n">Last</th><th>Signs</th><th class="n">Your cash covers</th></tr></thead><tbody>${ideas.map(a=>`<tr><td><b>${esc(a.sym)}</b></td><td class="n">${inr(a.last,2)}</td><td>${esc(signs(a))}</td><td class="n">${num(Math.floor(c0.cash/a.last),0)} shares</td></tr>`).join('')}</tbody></table>`:'';
 
  const errs=(M&&M.errors)||{};
  $('coverage').innerHTML=syms.length?`<table class="stack"><thead><tr><th>Symbol</th><th class="n">Days</th><th>Latest close</th><th>Status</th></tr></thead><tbody>${syms.map(s=>{const a=an[s];
@@ -189,13 +192,14 @@ function render(){
 
 function renderDetail(c0,HM){
  const a=an[sel];$('detail').hidden=!a;if(!a)return;const h=HM[a.sym];
- $('dTitle').textContent=(a.name&&a.name!==a.sym?a.name+' · ':'')+(a.none?`${a.sym}: no prices yet`:`${a.sym}: ${a.sig}, score ${a.score>0?'+':''}${a.score} of ${a.checks} checks`);
+ $('dTitle').textContent=(a.name&&a.name!==a.sym?a.name+' · ':'')+(a.none?`${a.sym}: no prices yet`:`${a.sym}: ${a.sig}. ${signs(a)[0].toUpperCase()+signs(a).slice(1)}.`);
  $('dNews').innerHTML=a.news.length?a.news.map(n=>{const u=safeUrl(n.u);return `<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a>`:esc(n.t)}<small>${esc(n.s||'')}${n.at?' · '+esc(ago(n.at)):''}</small></li>`}).join(''):`<li><small>${view().demo?'Headlines show here once you connect your data.':'No headlines from the last three weeks.'}</small></li>`;
- if(a.none){$('dFacts').innerHTML='';$('dReasons').innerHTML='<li class="z">Prices arrive with the next run of the update job.</li>';$('dTax').innerHTML='';drawCharts();return}
+ if(a.none){$('dFacts').innerHTML='';$('tFacts').innerHTML='';$('dReasons').innerHTML='<li class="z">Prices arrive with the next run of the update job.</li>';$('dTax').innerHTML='';drawCharts();return}
  const L=k=>k[a.n-1],f=(v,dp=2)=>v==null?'Not enough data':inr(v,dp);
- $('dFacts').innerHTML=[['Last close',`${inr(a.last,2)} on ${fdate(a.date)}`],['52-week range',`${inr(a.lo)} to ${inr(a.hi)}`],['50-day average',f(L(a.s50))],['200-day average',f(L(a.s200))],['RSI 14',L(a.r)==null?'Not enough data':L(a.r).toFixed(1)],['MACD vs signal',L(a.sg)==null?'Not enough data':num(L(a.m))+' vs '+num(L(a.sg))]]
-  .map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('');
- $('dReasons').innerHTML=a.reasons.map(r=>`<li class="${r.v>0?'p':r.v<0?'m':'z'}">${esc(r.t)}</li>`).join('')+(a.stale?'<li class="z bad">These closes are more than 5 days old. Check the update job in your data repo.</li>':'');
+ const box=x=>x.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('');
+ $('dFacts').innerHTML=box([['Last close',`${inr(a.last,2)} on ${fdate(a.date)}`],['Low and high, past 12 months',`${inr(a.lo)} to ${inr(a.hi)}`]]);
+ $('tFacts').innerHTML=box([['2-month average (50-day)',f(L(a.s50))],['10-month average (200-day)',f(L(a.s200))],['RSI 14',L(a.r)==null?'Not enough data':L(a.r).toFixed(1)],['MACD vs signal',L(a.sg)==null?'Not enough data':num(L(a.m))+' vs '+num(L(a.sg))]]);
+ $('dReasons').innerHTML=a.reasons.map(r=>`<li class="${r.v>0?'p':r.v<0?'m':'z'}"><span class="vh">${r.v>0?'Good sign. ':r.v<0?'Warning. ':'Neutral. '}</span><b>${esc(r.h)}:</b> ${esc(r.t)}</li>`).join('')+(a.stale?'<li class="z bad">These closes are more than 5 days old. Check the update job in your data repo.</li>':'');
  if(h){const w=waitText(h,c0);
   $('dTax').innerHTML=`<h3 style="margin-top:18px">If you sold all ${num(h.qty,0)} shares today</h3>
   <div class="facts"><div>Short-term gain<b>${inr(h.st)}</b></div><div>Long-term gain<b>${inr(h.lt)}</b></div><div>Estimated tax<b>${inr(h.tax)}</b></div><div>Exemption used<b>${inr(h.covered)}</b></div></div>
@@ -205,11 +209,11 @@ function renderDetail(c0,HM){
 }
 function drawCharts(){
  const a=an[sel],svg=$('chart'),rs=$('rsiChart');if(!a||a.none){svg.innerHTML='';rs.innerHTML='';return}
- const w=svg.clientWidth||600,h=250,R=92,Lp=8,T=14,B=24,k=Math.max(0,a.n-250),idx=[];for(let i=k;i<a.n;i++)idx.push(i);
+ const w=svg.clientWidth||600,h=250,R=104,Lp=8,T=14,B=24,k=Math.max(0,a.n-250),idx=[];for(let i=k;i<a.n;i++)idx.push(i);
  const vals=idx.flatMap(i=>[a.c[i],a.s50[i],a.s200[i]]).filter(v=>v!=null);const mn=Math.min(...vals),mx=Math.max(...vals),pd=(mx-mn)*.06||1;
  const X=i=>Lp+(i-k)/Math.max(1,a.n-1-k)*(w-Lp-R),Y=v=>T+(1-(v-mn+pd)/(mx-mn+2*pd))*(h-T-B);
  const path=(arr,yf)=>{let s='',on=false;for(const i of idx){const v=arr[i];if(v==null){on=false;continue}s+=(on?'L':'M')+X(i).toFixed(1)+' '+yf(v).toFixed(1);on=true}return s};
- const labs=[[a.c,'Price','ln-p','var(--ink)'],[a.s50,'50-day','ln-a','var(--slate)'],[a.s200,'200-day','ln-b','var(--acc)']].filter(x=>x[0][a.n-1]!=null).map(x=>({...x,y:Y(x[0][a.n-1])})).sort((p,q)=>p.y-q.y);
+ const labs=[[a.c,'Price','ln-p','var(--ink)'],[a.s50,'2-month avg','ln-a','var(--slate)'],[a.s200,'10-month avg','ln-b','var(--acc)']].filter(x=>x[0][a.n-1]!=null).map(x=>({...x,y:Y(x[0][a.n-1])})).sort((p,q)=>p.y-q.y);
  for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<15)labs[i].y=labs[i-1].y+15;
  const gl=[0,.5,1].map(f=>{const v=mn-pd+f*(mx-mn+2*pd),y=Y(v);return `<line x1="${Lp}" x2="${w-R}" y1="${y}" y2="${y}"/><text class="t" x="${Lp+2}" y="${y-4}">${esc(inr(v))}</text>`}).join('');
  svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.setAttribute('height',h);
@@ -218,7 +222,7 @@ function drawCharts(){
  const c0=cfg(),rh=96,RT=8,RB=8,RY=v=>RT+(1-v/100)*(rh-RT-RB);rs.setAttribute('viewBox',`0 0 ${w} ${rh}`);rs.setAttribute('height',rh);
  const lv=a.r[a.n-1];
  rs.innerHTML=`<g class="grid">${[c0.lo,c0.hi].map(v=>`<line x1="${Lp}" x2="${w-R}" y1="${RY(v)}" y2="${RY(v)}" stroke-dasharray="4 4"/><text class="t" x="${w-R+6}" y="${RY(v)+4}">${v}</text>`).join('')}</g><path class="ln-a" d="${path(a.r,RY)}"/>`
-  +(lv!=null?`<text class="tl" x="${Lp+2}" y="${RT+12}" fill="var(--slate)">RSI ${lv.toFixed(0)}</text>`:'');
+  +(lv!=null?`<text class="tl" x="${Lp+2}" y="${RT+12}" fill="var(--slate)">RSI ${lv.toFixed(0)} (above ${c0.hi}: rose fast, below ${c0.lo}: fell fast)</text>`:'');
 }
 
 const ro=new ResizeObserver(()=>drawCharts());ro.observe($('chartBox'));

@@ -58,7 +58,10 @@ label input,label textarea{margin-top:4px;color:var(--ink)}
 .reasons{list-style:none;padding:0;margin:8px 0 0}
 .reasons li{padding:6px 0 6px 28px;position:relative;border-top:1px solid var(--line);font-size:15px}
 .reasons li::before{position:absolute;left:0;top:6px;font-weight:700;width:22px;text-align:center}
-.reasons .p::before{content:"+1";color:var(--buy)}.reasons .m::before{content:"−1";color:var(--sell)}.reasons .z::before{content:"0";color:var(--hold)}
+.reasons .p::before{content:"✓";color:var(--buy)}.reasons .m::before{content:"!";color:var(--sell)}.reasons .z::before{content:"–";color:var(--hold)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cap{font-size:13px;color:var(--mut);margin:4px 0 0}
+.tech{margin-top:14px}.tech svg{width:100%;display:block}
 .ln-p{stroke:var(--ink);fill:none;stroke-width:2}.ln-a{stroke:var(--slate);fill:none;stroke-width:1.6}.ln-b{stroke:var(--acc);fill:none;stroke-width:1.6}
 .grid line{stroke:var(--line)}.t{fill:var(--mut);font-size:12px}.tl{font-size:12px;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:15px}

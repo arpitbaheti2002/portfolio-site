@@ -22,19 +22,24 @@
 <main>
 <section id="signals"><div class="wrap">
 <h2>Signals</h2>
-<p class="lede">Every stock you hold or watch, scored from four indicator checks on its daily closes, with its latest headlines. Pick one to see its chart, the reasons, the news and the tax if you sold today. This is analysis, not advice.</p>
+<p class="lede">Every stock you hold or watch, read as Buy, Hold or Sell from four simple checks on its price, with its latest headlines. Pick one to see why, its chart, the news and the tax if you sold today. This is analysis, not advice.</p>
 <div class="sigs" id="sigList"></div>
 <div class="detail" id="detail" hidden>
  <div id="chartBox">
   <h3 id="dTitle"></h3>
-  <svg id="chart" role="img" aria-label="Price with 50-day and 200-day averages"></svg>
-  <svg id="rsiChart" role="img" aria-label="RSI over time"></svg>
+  <svg id="chart" role="img" aria-label="Price with its 2-month and 10-month averages"></svg>
+  <p class="cap">The coloured lines are the average price over the last 2 months and 10 months. Price above them usually means the stock is going up.</p>
   <h3 style="margin-top:18px">Latest news</h3>
   <ul class="news" id="dNews"></ul>
  </div>
  <div>
   <div class="facts" id="dFacts"></div>
+  <h3 style="margin-top:6px">Why</h3>
   <ul class="reasons" id="dReasons"></ul>
+  <details class="tech"><summary>Technical details</summary>
+   <div class="facts" id="tFacts"></div>
+   <svg id="rsiChart" role="img" aria-label="RSI over time"></svg>
+  </details>
   <div id="dTax"></div>
  </div>
 </div>
@@ -103,19 +108,19 @@
  <label>Yearly long-term exemption (₹)<input id="sEx" type="number" step="any" min="0"></label>
  <label>Long-term gains already booked this financial year (₹)<input id="sBooked" type="number" step="any" min="0"></label>
  <label>Cess on tax (%)<input id="sCess" type="number" step="any" min="0"></label>
- <label>RSI oversold below<input id="sLo" type="number" step="any" min="0" max="100"></label>
- <label>RSI overbought above<input id="sHi" type="number" step="any" min="0" max="100"></label>
+ <label>Counts as a sharp drop below (RSI, usually 30)<input id="sLo" type="number" step="any" min="0" max="100"></label>
+ <label>Counts as a sharp rise above (RSI, usually 70)<input id="sHi" type="number" step="any" min="0" max="100"></label>
  <div class="act"><button class="pri">Save settings</button></div>
 </form>
 <details><summary>How the signals work</summary>
-<p>Each stock gets four checks on its daily closes, each worth +1, 0 or −1. A total of +2 or more reads as Buy, −2 or less as Sell, anything between as Hold.</p>
+<p>Each stock gets four checks on its price. Each one is a good sign, a warning or neutral. When good signs outnumber warnings by two or more, it reads as Buy. When warnings outnumber good signs by two or more, it reads as Sell. Anything in between is Hold.</p>
 <ul>
-<li><b>Long-term trend:</b> price above its 200-day average scores +1, below scores −1. With under 200 days of data the 50-day average stands in.</li>
-<li><b>Trend direction:</b> 50-day average above the 200-day scores +1 (a recent cross is called a golden cross), below scores −1 (a death cross).</li>
-<li><b>Momentum, MACD 12/26/9:</b> MACD line above its signal line scores +1, below scores −1.</li>
-<li><b>RSI 14:</b> below the oversold level scores +1, above the overbought level scores −1, otherwise 0.</li>
+<li><b>Long run:</b> is today's price above its average for the past 10 months? Above is a good sign, below is a warning. <small>(200-day moving average)</small></li>
+<li><b>Last 2 months:</b> have recent prices been higher than the 10-month average? Higher is a good sign, lower is a warning. <small>(50-day vs 200-day average, a golden or death cross when it flips)</small></li>
+<li><b>Last few weeks:</b> is the price picking up speed or losing it? Picking up is a good sign, losing is a warning. <small>(MACD 12/26/9)</small></li>
+<li><b>Recent moves:</b> did the price drop sharply? That's a good sign, since it often bounces. Did it rise sharply? That's a warning, since it often cools off. Otherwise neutral. <small>(RSI 14)</small></li>
 </ul>
-<p>Headlines are shown beside each signal but don't change the score, because a headline's effect needs your judgement. Tax estimates assume you sell the whole holding today, set short-term losses against long-term gains as the rules allow, and leave out surcharge and brokerage.</p>
+<p>Headlines are shown beside each signal but don't change it, because a headline's effect needs your judgement. Tax estimates assume you sell the whole holding today, set short-term losses against long-term gains as the rules allow, and leave out surcharge and brokerage.</p>
 </details>
 </div></section>
 </main>
