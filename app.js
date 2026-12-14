@@ -120,10 +120,10 @@ function renderTrack(){
  const sp=x=>x==null?'':(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';
  $('trackSum').textContent=!s?'The daily job starts logging suggestions after the next weekday close.':
   s.judged?`${s.passed} of ${s.judged} judged suggestions passed, a win rate of ${Math.round(s.passed/s.judged*100)}%. ${s.open} still open.`:
-  `No suggestion has been judged yet. Each one is judged ${s.horizon||20} trading days after it was made, so the first result comes about a month after ${fdate(s.since)}.`;
+  `No suggestion has been judged yet. Each one is judged 6 months after it was made, so the first result comes around ${fdate(isoOf(new Date(dOf(s.since).setMonth(dOf(s.since).getMonth()+6))))}, unless it fails early.`;
  $('trackTable').innerHTML=!E.length?'':`<table class="stack"><thead><tr><th>Date</th><th>Suggestion</th><th class="n">Price then</th><th class="n">Change</th><th>Result</th></tr></thead><tbody>${E.map(e=>`
   <tr class="row"><td>${esc(fdate(e.date))}</td><td>${esc(e.title)}</td><td class="n">${e.price!=null?inr(e.price,2):''}</td><td class="n ${e.ret>=0?'up':'dn'}">${sp(e.ret)}</td>
-  <td>${e.status==='pass'?`<span class="chip Buy">Passed</span> <small class="sub">${esc(e.reason||'')}</small>`:e.status==='fail'?`<span class="chip Sell">Failed</span> <small class="sub">${esc(e.reason||'')}</small>`:`<span class="mut">Open, day ${e.daysIn||0} of ${s&&s.horizon||20}</span>`}</td></tr>`).join('')}</tbody></table>`;
+  <td>${e.status==='pass'?`<span class="chip Buy">Passed</span> <small class="sub">${esc(e.reason||'')}</small>`:e.status==='fail'?`<span class="chip Sell">Failed</span> <small class="sub">${esc(e.reason||'')}</small>`:`<span class="mut">Open, month ${Math.min(6,Math.floor((e.daysIn||0)/21)+1)} of 6</span>${e.bench!=null&&e.daysIn?`<small class="sub">${e.ret>=e.bench?'Ahead of':'Behind'} ${esc(e.benchName||'the Nifty')} by ${Math.abs((e.ret-e.bench)*100).toFixed(1)} points so far</small>`:''}`}</td></tr>`).join('')}</tbody></table>`;
 }
 /* One suggested trade; the logic is in trade.js. */
 function renderTrades(H,W){
