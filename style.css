@@ -87,3 +87,4 @@ form.cashf{margin:12px 0 0;max-width:460px;color:var(--ink)}
 .trade>.chip{flex:none;margin-top:2px}.trade b{font-size:18px}.trade .amt{color:var(--mut)}
 .trade ul{margin:8px 0 0;padding-left:18px}.trade li{margin:3px 0}.trade p{margin:8px 0 0}.trade .also{font-size:14px;color:var(--mut)}
 .chip.Hold,.chip.None{background:var(--hold)}.chip.Switch{background:var(--slate)}
+#watch,#track{margin-top:28px}.fig small{font-size:14px;font-weight:500}

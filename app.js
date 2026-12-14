@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GH='https://api.github.com',CK='pf-github';
-let conn=null,P=null,sha=null,M=null,editId=null,saving=Promise.resolve(),loadedAt=0;
+let conn=null,P=null,sha=null,M=null,TR=null,editId=null,saving=Promise.resolve(),loadedAt=0;
 
 /* label stacked table cells on phones */
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
@@ -36,6 +36,7 @@ async function loadPortfolio(){
 async function loadMarket(){
  try{M=await (await gh('/contents/data/market.json',{accept:'application/vnd.github.raw+json'})).json();loadedAt=Date.now()}
  catch(e){if(e.status===404)M={stocks:{}};else throw e}
+ try{TR=await (await gh('/contents/data/track.json',{accept:'application/vnd.github.raw+json'})).json()}catch(e){TR=null}
 }
 async function loadAll(){
  setSync('Loading…');
@@ -112,6 +113,18 @@ function renderWatch(){
  const sc=M&&M.scan;$('scanNote').textContent=sc&&sc.date?`Last scan: ${sc.scanned} large NSE companies on ${fdate(sc.date)}.${sc.error?' The latest scan failed, so this list is from the one before.':''}`:'';
  return W;
 }
+/* Track record of past suggestions, judged by the daily job (track.js in portfolio-data). */
+function winRate(){const s=TR&&TR.summary;return s&&s.judged?`${Math.round(s.passed/s.judged*100)}% <small>${s.passed} of ${s.judged}</small>`:'<small>None judged yet</small>'}
+function renderTrack(){
+ const s=TR&&TR.summary,E=(TR&&Array.isArray(TR.entries)?TR.entries:[]).filter(e=>e.status!=='none').slice().reverse();
+ const sp=x=>x==null?'':(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';
+ $('trackSum').textContent=!s?'The daily job starts logging suggestions after the next weekday close.':
+  s.judged?`${s.passed} of ${s.judged} judged suggestions passed, a win rate of ${Math.round(s.passed/s.judged*100)}%. ${s.open} still open.`:
+  `No suggestion has been judged yet. Each one is judged ${s.horizon||20} trading days after it was made, so the first result comes about a month after ${fdate(s.since)}.`;
+ $('trackTable').innerHTML=!E.length?'':`<table class="stack"><thead><tr><th>Date</th><th>Suggestion</th><th class="n">Price then</th><th class="n">Change</th><th>Result</th></tr></thead><tbody>${E.map(e=>`
+  <tr class="row"><td>${esc(fdate(e.date))}</td><td>${esc(e.title)}</td><td class="n">${e.price!=null?inr(e.price,2):''}</td><td class="n ${e.ret>=0?'up':'dn'}">${sp(e.ret)}</td>
+  <td>${e.status==='pass'?`<span class="chip Buy">Passed</span> <small class="sub">${esc(e.reason||'')}</small>`:e.status==='fail'?`<span class="chip Sell">Failed</span> <small class="sub">${esc(e.reason||'')}</small>`:`<span class="mut">Open, day ${e.daysIn||0} of ${s&&s.horizon||20}</span>`}</td></tr>`).join('')}</tbody></table>`;
+}
 /* One suggested trade; the logic is in trade.js. */
 function renderTrades(H,W){
  const t=window.suggestTrade({H,W,cash:P.cash,index:M&&M.index,lastDate:s=>lastDate(s)||today(),dOf,fmt:n=>inr(n)});
@@ -123,21 +136,21 @@ function renderTrades(H,W){
 }
 function lastPrice(sym){const s=M&&M.stocks&&M.stocks[sym];return s&&Array.isArray(s.c)&&s.c.length?+s.c[s.c.length-1]:null}
 function render(){
- const on=!!P;$('connect').hidden=on;$('holdings').hidden=!on;$('trades').hidden=!on;$('watch').hidden=!on;$('gForget').hidden=!conn;
+ const on=!!P;$('connect').hidden=on;$('holdings').hidden=!on;$('trades').hidden=!on;$('track').hidden=!on;$('watch').hidden=!on;$('gForget').hidden=!conn;
  if(!on){$('figs').innerHTML='';return}
  const g={};for(const l of P.lots){if(!l||!l.id)continue;const s=norm(l.sym);(g[s]??={sym:s,lots:[]}).lots.push({...l,qty:+l.qty,price:+l.price})}
  const H=Object.values(g).map(h=>{h.lots.sort((a,b)=>a.date<b.date?-1:1);h.qty=h.lots.reduce((a,l)=>a+l.qty,0);h.cost=h.lots.reduce((a,l)=>a+l.qty*l.price,0);h.avg=h.qty?h.cost/h.qty:0;
   h.last=lastPrice(h.sym);h.p=stock(h.sym);{const st=stock(h.sym);const a=st&&st.c?analyse(st):null;h.an=a&&!a.none?a:null}h.value=h.last!=null?h.qty*h.last:null;h.pl=h.value!=null?h.value-h.cost:null;h.lots.forEach(l=>{l.gain=h.last!=null?(h.last-l.price)*l.qty:null});return h})
   .sort((a,b)=>(b.value??b.cost)-(a.value??a.cost));
  const cost=H.reduce((a,h)=>a+h.cost,0),val=H.reduce((a,h)=>a+(h.value??h.cost),0),pl=H.reduce((a,h)=>a+(h.pl??0),0),pcost=H.reduce((a,h)=>a+(h.pl!=null?h.cost:0),0);
- $('figs').innerHTML=[[inr(val),'Current value'],[inr(cost),'Invested'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')],[inr(+P.cash||0),'Cash available <button type="button" class="lnk" id="cashEdit">Edit</button>']]
+ $('figs').innerHTML=[[inr(val),'Current value'],[inr(cost),'Invested'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')],[inr(+P.cash||0),'Cash available <button type="button" class="lnk" id="cashEdit">Edit</button>'],[winRate(),'Suggestion win rate']]
   .map(([v,k])=>`<div class="fig"><b>${v}</b><span>${k}</span></div>`).join('');
  $('holdTable').innerHTML=!H.length?'<div class="empty">No holdings yet. Add your first purchase below.</div>':
  `<table class="stack"><thead><tr><th>Stock</th><th class="n">Qty</th><th class="n">Avg price</th><th class="n">Last price</th><th class="n">Value</th><th class="n">Gain</th><th>Verdict</th><th></th></tr></thead><tbody>${H.map(h=>`
   <tr class="row"><td><b>${esc(h.sym)}</b></td><td class="n">${num(h.qty)}</td><td class="n">${inr(h.avg,2)}</td><td class="n">${h.last!=null?inr(h.last,2):M&&M.errors&&M.errors[h.sym]?'No live price':'Waiting'}</td><td class="n">${h.value!=null?inr(h.value):inr(h.cost)+' <small>at cost</small>'}</td><td class="n ${h.pl>=0?'up':'dn'}">${h.pl!=null?inr(h.pl)+' <small>'+pct(h.pl/h.cost*100)+'</small>':''}</td><td>${verdictCell(h)}</td>
   <td><button type="button" class="sm" data-open="${esc(h.sym)}" aria-expanded="${open.has(h.sym)}">${open.has(h.sym)?'Hide':h.lots.length+' purchase'+(h.lots.length>1?'s':'')}</button></td></tr>
   ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${sumRow(h,8)}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
- renderTrades(H,renderWatch());
+ renderTrades(H,renderWatch());renderTrack();
 }
 const open=new Set(),ana=new Set();
 

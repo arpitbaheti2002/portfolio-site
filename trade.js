@@ -66,7 +66,7 @@ return function({H,W,cash,index,lastDate,dOf,fmt}){
 
  if(best){
   const room=Math.min(cash,cap-heldVal(best.sym)),q=Math.floor(room/best.f.last);
-  if(q>=1&&q*best.f.last>=Math.min(MIN_BUY,cap))return{kind:'Buy',title:`Buy ${q} ${best.sym}`,amount:q*best.f.last,
+  if(q>=1&&q*best.f.last>=Math.min(MIN_BUY,cap))return{kind:'Buy',buy:{sym:best.sym,qty:q,price:best.f.last},title:`Buy ${q} ${best.sym}`,amount:q*best.f.last,
    lines:[...bestLines(best),`It uses ${fmt(q*best.f.last)} of your ${fmt(cash)} cash, keeping this stock to at most a tenth of your total worth.`],
    considered,note:holdNote(true)};
   // Not enough cash: consider switching out of the weakest holding.
@@ -76,7 +76,7 @@ return function({H,W,cash,index,lastDate,dOf,fmt}){
    const q2=Math.floor(Math.min(cash+proceeds,cap)/best.f.last);
    if(q2>=1){const tax=[];if(Math.round(t.st))tax.push(t.st>0?`a short-term gain of ${fmt(t.st)} (about ${fmt(t.st*ST_RATE)} tax)`:`a short-term loss of ${fmt(-t.st)}`);
     if(Math.round(t.lt))tax.push(t.lt>0?`a long-term gain of ${fmt(t.lt)}`:`a long-term loss of ${fmt(-t.lt)}`);
-    return{kind:'Switch',title:`Sell ${w.h.qty} ${w.h.sym}, buy ${q2} ${best.sym}`,amount:q2*best.f.last,
+    return{kind:'Switch',buy:{sym:best.sym,qty:q2,price:best.f.last},sell:{sym:w.h.sym,qty:w.h.qty,price:w.h.last},title:`Sell ${w.h.qty} ${w.h.sym}, buy ${q2} ${best.sym}`,amount:q2*best.f.last,
      lines:[`Your cash alone is too little for ${best.sym}, so this moves money from your weakest holding into a clearly stronger stock.`,
       `${w.h.sym} has read Sell on ${w.f.sellDays} of the last ${DAYS} trading days.`,...bestLines(best),
       tax.length?`Selling ${w.h.sym} books ${tax.join(' and ')}.`:'',
