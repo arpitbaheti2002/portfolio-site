@@ -45,12 +45,13 @@ function taxNote(h,endDate,dOf){
  return{st,lt,soon}
 }
 
-return function({H,W,cash,index,lastDate,dOf,fmt}){
+window.tradeProfile=profile;
+return function({H,W,cash,index,lastDate,dOf,fmt,exclude=[]}){
  cash=Math.max(0,+cash||0);
  const worth=H.reduce((a,h)=>a+(h.value??h.cost),0)+cash,cap=worth*MAX_SHARE;
  const heldVal=s=>{const h=H.find(x=>x.sym===s);return h&&h.value!=null?h.value:0};
  const seen=new Set(),C=[];
- for(const s of [...W.filter(w=>!w.held),...H]){if(seen.has(s.sym)||s.last==null)continue;seen.add(s.sym);
+ for(const s of [...W.filter(w=>!w.held),...H]){if(seen.has(s.sym)||s.last==null||exclude.includes(s.sym))continue;seen.add(s.sym);
   const f=s.p&&profile(s.p,index);if(f)C.push({sym:s.sym,f,isHeld:H.includes(s),auto:!!s.auto,why:notYet(f,cap,heldVal(s.sym))})}
  const ok=C.filter(x=>!x.why).sort((a,b)=>b.f.conv-a.f.conv),best=ok[0];
  const near=C.filter(x=>x.why&&x.f.today.sig==='Buy').sort((a,b)=>b.f.conv-a.f.conv).slice(0,2);
