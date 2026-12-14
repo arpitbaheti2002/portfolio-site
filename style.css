@@ -73,3 +73,8 @@ svg.cand{display:block;width:100%;height:auto;max-height:280px;margin:4px 0 8px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .foot{font-size:13px;color:var(--mut);margin:10px 0 0}
 @media(max-width:600px){tr.ana td{padding:0!important}tr.ana td::before{display:none}}
+tr.row td{border-bottom:0}
+tr.sum td{font-size:14px;color:var(--mut);padding-top:0;padding-bottom:12px}
+tr.sum b.Buy{color:var(--buy)}tr.sum b.Sell{color:var(--sell)}tr.sum b.Hold{color:var(--ink)}
+.chip small{font-size:11px;color:inherit}
+@media(max-width:600px){tr.sum td{padding:0 0 12px!important}tr.sum td::before{display:none}}

@@ -68,7 +68,7 @@ function stock(sym){return M&&M.stocks&&M.stocks[sym]}
 function lastDate(sym){const s=stock(sym);return s&&Array.isArray(s.d)&&s.d.length?s.d[s.d.length-1]:null}
 const signs=a=>{const z=a.reasons.length-a.good-a.bad,pl=(k,w)=>`${k} ${w}${k===1?'':'s'}`;return [a.good&&pl(a.good,'good sign'),a.bad&&pl(a.bad,'warning'),z&&pl(z,'neutral')].filter(Boolean).join(', ')};
 function verdictCell(h){if(!h.an)return h.last==null?'<span class="mut">None</span>':'<span class="mut">Too little data</span>';
- return `<button type="button" class="chip ${h.an.sig}" data-ana="${esc(h.sym)}" aria-expanded="${ana.has(h.sym)}">${h.an.sig}</button>`}
+ return `<button type="button" class="chip ${h.an.sig}" data-ana="${esc(h.sym)}" aria-expanded="${ana.has(h.sym)}">${h.an.sig} <small>${ana.has(h.sym)?'▴':'▾'}</small></button>`}
 function candleSvg(p,a){
  const N=Math.min(120,a.n),k=a.n-N,W=640,H=230,T=10,B=22,R=78,cw=(W-R)/N,
   lo=Math.min(...p.l.slice(k).map(Number),...[a.s50,a.s200].flatMap(x=>x.slice(k).filter(v=>v!=null))),
@@ -84,7 +84,7 @@ function candleSvg(p,a){
   <text class="ax" x="0" y="${H-6}">${esc(fdate(p.d[k]))}</text><text class="ax" x="${W-R}" y="${H-6}" text-anchor="end">${esc(fdate(p.d[a.n-1]))}</text></svg>`}
 function anaRow(h){const a=h.an,p=stock(h.sym);
  return `<tr class="ana"><td colspan="8"><div class="anabox">
-  <p class="verdict"><span class="chip ${a.sig}">${a.sig}</span> ${esc(signs(a))}.</p>
+  <p class="verdict"><span class="chip ${a.sig}">${a.sig}</span> ${esc(signs(a))}. Here is each check:</p>
   ${candleSvg(p,a)}
   <ul class="reasons">${a.reasons.map(r=>`<li class="${r.v>0?'p':r.v<0?'m':'z'}"><span class="vh">${r.v>0?'Good sign. ':r.v<0?'Warning. ':'Neutral. '}</span><b>${esc(r.h)}${r.w>1?' (counts double)':''}:</b> ${esc(r.t)} <small>${esc(r.tech)}</small></li>`).join('')}</ul>
   <p class="foot">Worked out from daily prices up to ${esc(fdate(lastDate(h.sym)))}. Buy needs at least 3 more points for than against, Sell at least 3 more against. Rule-based analysis, not investment advice.</p>
@@ -104,7 +104,7 @@ function render(){
  `<table class="stack"><thead><tr><th>Stock</th><th class="n">Qty</th><th class="n">Avg price</th><th class="n">Last price</th><th class="n">Value</th><th class="n">Gain</th><th>Verdict</th><th></th></tr></thead><tbody>${H.map(h=>`
   <tr class="row"><td><b>${esc(h.sym)}</b></td><td class="n">${num(h.qty)}</td><td class="n">${inr(h.avg,2)}</td><td class="n">${h.last!=null?inr(h.last,2):M&&M.errors&&M.errors[h.sym]?'No live price':'Waiting'}</td><td class="n">${h.value!=null?inr(h.value):inr(h.cost)+' <small>at cost</small>'}</td><td class="n ${h.pl>=0?'up':'dn'}">${h.pl!=null?inr(h.pl)+' <small>'+pct(h.pl/h.cost*100)+'</small>':''}</td><td>${verdictCell(h)}</td>
   <td><button type="button" class="sm" data-open="${esc(h.sym)}" aria-expanded="${open.has(h.sym)}">${open.has(h.sym)?'Hide':h.lots.length+' purchase'+(h.lots.length>1?'s':'')}</button></td></tr>
-  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
+  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${h.an?`<tr class="sum"><td colspan="8"><b class="${h.an.sig}">${h.an.sig}:</b> ${esc(h.an.summary)}</td></tr>`:''}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
 }
 const open=new Set(),ana=new Set();
 

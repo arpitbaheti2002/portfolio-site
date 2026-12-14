@@ -32,33 +32,39 @@ return function(p){
  const s50=sma(c,50),s200=sma(c,200),e20=ema(c,20),r=rsi(c),e12=ema(c,12),e26=ema(c,26);
  const m=c.map((_,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null),sg=ema(m,9),L=a=>a[n-1];
  const R=[];let score=0;
- const add=(val,w,head,txt,tech)=>{score+=val*w;R.push({v:val,w,h:head,t:txt,tech})};
+ const add=(val,w,head,txt,tech,sh)=>{score+=val*w;R.push({v:val,w,h:head,t:txt,tech,s:sh})};
 
  // 1. Long-term trend, counts double
- if(L(s200)!=null){const up=last>L(s200);add(up?1:-1,2,'Long-term trend',`${up?'Going up':'Going down'}. The price is ${P((last/L(s200)-1)*100)} ${up?'above':'below'} its average of the past 10 months.`,'Price vs 200-day moving average')}
+ if(L(s200)!=null){const up=last>L(s200);add(up?1:-1,2,'Long-term trend',`${up?'Going up':'Going down'}. The price is ${P((last/L(s200)-1)*100)} ${up?'above':'below'} its average of the past 10 months.`,'Price vs 200-day moving average',up?'long-term trend is up':'long-term trend is down')}
  // 2. Medium-term trend
  if(L(s50)!=null&&L(s200)!=null){const up=L(s50)>L(s200);let x=-1;for(let i=n-1;i>n-21&&i>0;i--){if(s200[i-1]!=null&&(s50[i]>s200[i])!==(s50[i-1]>s200[i-1])){x=n-1-i;break}}
-  add(up?1:-1,1,'Medium-term trend',(up?'Stronger. The last 2 months have traded above the 10-month average.':'Weaker. The last 2 months have traded below the 10-month average.')+(x>=0?` This flipped ${x?x+' trading days ago':'today'}.`:''),`50-day vs 200-day moving average${x>=0?(up?', golden cross':', death cross'):''}`)}
+  add(up?1:-1,1,'Medium-term trend',(up?'Stronger. The last 2 months have traded above the 10-month average.':'Weaker. The last 2 months have traded below the 10-month average.')+(x>=0?` This flipped ${x?x+' trading days ago':'today'}.`:''),`50-day vs 200-day moving average${x>=0?(up?', golden cross':', death cross'):''}`,up?'last 2 months are stronger than the 10-month average':'last 2 months are weaker than the 10-month average')}
  // 3. Short-term trend
  if(L(e20)!=null&&e20[n-6]!=null){const above=last>L(e20),rising=L(e20)>e20[n-6];
-  add(above&&rising?1:!above&&!rising?-1:0,1,'Short-term trend',above&&rising?'Rising. The price is above its 1-month average, and that average is climbing.':!above&&!rising?'Falling. The price is below its 1-month average, and that average is dropping.':'Mixed. The price and its 1-month average point in different directions.','Price and slope of 20-day EMA')}
+  add(above&&rising?1:!above&&!rising?-1:0,1,'Short-term trend',above&&rising?'Rising. The price is above its 1-month average, and that average is climbing.':!above&&!rising?'Falling. The price is below its 1-month average, and that average is dropping.':'Mixed. The price and its 1-month average point in different directions.','Price and slope of 20-day EMA',above&&rising?'rising this month':!above&&!rising?'falling this month':'')}
  // 4. RSI
- if(L(r)!=null){const x=L(r);add(x<30?1:x>70?-1:0,1,'Recent moves',x<30?'Oversold. It has fallen a lot, fast, and often bounces from here.':x>70?'Overbought. It has risen a lot, fast, and often cools off from here.':x<45?'Soft but not extreme.':x>60?'Firm but not extreme.':'Normal. No sharp rise or fall recently.',`RSI 14 is ${x.toFixed(0)} (below 30 oversold, above 70 overbought)`)}
+ if(L(r)!=null){const x=L(r);add(x<30?1:x>70?-1:0,1,'Recent moves',x<30?'Oversold. It has fallen a lot, fast, and often bounces from here.':x>70?'Overbought. It has risen a lot, fast, and often cools off from here.':x<45?'Soft but not extreme.':x>60?'Firm but not extreme.':'Normal. No sharp rise or fall recently.',`RSI 14 is ${x.toFixed(0)} (below 30 oversold, above 70 overbought)`,x<30?'oversold, so it may bounce':x>70?'overbought, so it may cool off':'')}
  // 5. MACD
  if(L(m)!=null&&L(sg)!=null){const up=L(m)>L(sg);let fresh=false;for(let i=n-1;i>n-4&&i>0;i--)if(m[i-1]!=null&&sg[i-1]!=null&&(m[i]>sg[i])!==(m[i-1]>sg[i-1]))fresh=true;
-  add(up?1:-1,1,'Momentum',(up?'Picking up. The price has been rising faster lately.':'Fading. The price has been rising slower, or falling, lately.')+(fresh?' This turned in the last 3 days.':''),'MACD 12/26/9 vs its signal line')}
+  add(up?1:-1,1,'Momentum',(up?'Picking up. The price has been rising faster lately.':'Fading. The price has been rising slower, or falling, lately.')+(fresh?' This turned in the last 3 days.':''),'MACD 12/26/9 vs its signal line',up?'momentum is picking up':'momentum is fading')}
  // 6. Bollinger Bands
  if(n>=20){const mid=sma(c,20)[n-1],s=sd(c,20,n-1),lo=mid-2*s,hi=mid+2*s;
-  add(last<lo?1:last>hi?-1:0,1,'Stretch',last<lo?'Stretched down. The price is unusually far below its normal range and often snaps back.':last>hi?'Stretched up. The price is unusually far above its normal range and often slips back.':'Inside its normal range.','Bollinger Bands 20, 2')}
+  add(last<lo?1:last>hi?-1:0,1,'Stretch',last<lo?'Stretched down. The price is unusually far below its normal range and often snaps back.':last>hi?'Stretched up. The price is unusually far above its normal range and often slips back.':'Inside its normal range.','Bollinger Bands 20, 2',last<lo?'price is stretched down and may snap back':last>hi?'price is stretched up and may slip back':'')}
  // 7. Volume behind the moves
  if(v.length===n&&n>=21&&v.slice(-20).some(x=>x>0)){let up=0,dn=0;for(let i=n-20;i<n;i++){if(c[i]>c[i-1])up+=v[i];else if(c[i]<c[i-1])dn+=v[i]}
-  const q=dn?up/dn:9;add(q>1.3?1:q<0.77?-1:0,1,'Volume',q>1.3?'More shares change hands on up days than down days. Buyers are keener.':q<0.77?'More shares change hands on down days than up days. Sellers are keener.':'Trading is balanced between up days and down days.','Up-day vs down-day volume, last 20 sessions')}
+  const q=dn?up/dn:9;add(q>1.3?1:q<0.77?-1:0,1,'Volume',q>1.3?'More shares change hands on up days than down days. Buyers are keener.':q<0.77?'More shares change hands on down days than up days. Sellers are keener.':'Trading is balanced between up days and down days.','Up-day vs down-day volume, last 20 sessions',q>1.3?'buyers are keener on volume':q<0.77?'sellers are keener on volume':'')}
  // 8. Candlestick pattern
  const cp=p.o&&p.h&&p.l?candles(o,h,l,c):null;
- if(cp)add(cp.v,1,'Candles',cp.t,cp.name?cp.name+' pattern':'Last 3 candles checked for common patterns');
+ if(cp)add(cp.v,1,'Candles',cp.t,cp.name?cp.name+' pattern':'Last 3 candles checked for common patterns',cp.v>0?`today's candle is a ${cp.name.toLowerCase()}, a sign buyers stepped in`:cp.v<0?`today's candle is a ${cp.name.toLowerCase()}, a sign sellers stepped in`:'');
 
+ const list=v=>{const x=R.filter(r=>r.v===v&&r.s).map(r=>r.s);return x.length<2?x.join(''):x.slice(0,-1).join(', ')+' and '+x[x.length-1]};
+ const pro=list(1),con=list(-1),cap=t=>t[0].toUpperCase()+t.slice(1);
+ const sig=score>=3?'Buy':score<=-3?'Sell':'Hold';
+ const summary=sig==='Buy'?cap(pro||'more checks point up than down')+'.'+(con?` Against it: ${con}.`:''):
+  sig==='Sell'?cap(con||'more checks point down than up')+'.'+(pro?` In its favour: ${pro}.`:''):
+  (pro&&con?`Mixed. In its favour: ${pro}. Against it: ${con}.`:pro?`Leaning up, but not enough for Buy: ${pro}.`:con?`Leaning down, but not enough for Sell: ${con}.`:'No check points clearly either way.');
  const yr=c.slice(-250),hi52=Math.max(...yr),lo52=Math.min(...yr);
- return{n,last,score,max:R.reduce((a,x)=>a+x.w,0),reasons:R,sig:score>=3?'Buy':score<=-3?'Sell':'Hold',
+ return{n,last,score,max:R.reduce((a,x)=>a+x.w,0),reasons:R,sig,summary,
   good:R.filter(x=>x.v>0).length,bad:R.filter(x=>x.v<0).length,hi52,lo52,s50,s200,e20};
 };
 })();
