@@ -31,7 +31,7 @@ const why=e=>e.status===401?'GitHub turned the token down. It may be wrong or ex
 async function loadPortfolio(){
  try{const j=await (await gh('/contents/portfolio.json')).json();P=JSON.parse(b64d(j.content));sha=j.sha}
  catch(e){if(e.status!==404)throw e;await gh('');P={cash:0,lots:[],watch:[],settings:{}};sha=null}
- P.lots=P.lots||[];
+ P.lots=P.lots||[];P.watch=Array.isArray(P.watch)?P.watch:[];if(!P.watchSkip||typeof P.watchSkip!=='object')P.watchSkip={};
 }
 async function loadMarket(){
  try{M=await (await gh('/contents/data/market.json',{accept:'application/vnd.github.raw+json'})).json();loadedAt=Date.now()}
@@ -47,7 +47,7 @@ function syncLine(){
  const up=M&&M.updated?new Date(M.updated):null;
  setSync(up?`Prices last updated ${up.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}. They refresh every weekday at 5:15 PM.`:'No prices yet. They arrive with the next daily update.');
 }
-/* Only lots are changed here; cash, watchlist and settings in the file are kept as they are. */
+/* Only lots, the watchlist and watchSkip are changed here; cash and settings in the file are kept as they are. */
 function save(mut,msg,after){
  saving=saving.then(async()=>{
   const next=JSON.parse(JSON.stringify(P));mut(next);
@@ -82,16 +82,38 @@ function candleSvg(p,a){
   <g class="grid">${[lo,(lo+hi)/2,hi].map(v=>`<line x1="0" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${W-R+6}" y="${Y(v)+4}">${esc(inr(v))}</text>`).join('')}</g>
   ${g}${line(a.s50,'ma1')}${line(a.s200,'ma2')}${labs.map(l=>`<text class="lab ${l.c}" x="2" y="${l.y-4}">${l.t}</text>`).join('')}
   <text class="ax" x="0" y="${H-6}">${esc(fdate(p.d[k]))}</text><text class="ax" x="${W-R}" y="${H-6}" text-anchor="end">${esc(fdate(p.d[a.n-1]))}</text></svg>`}
-function anaRow(h){const a=h.an,p=stock(h.sym);
- return `<tr class="ana"><td colspan="8"><div class="anabox">
+function anaRow(h,cs=8){const a=h.an,p=stock(h.sym);
+ return `<tr class="ana"><td colspan="${cs}"><div class="anabox">
   <p class="verdict"><span class="chip ${a.sig}">${a.sig}</span> ${esc(signs(a))}. Here is each check:</p>
   ${candleSvg(p,a)}
   <ul class="reasons">${a.reasons.map(r=>`<li class="${r.v>0?'p':r.v<0?'m':'z'}"><span class="vh">${r.v>0?'Good sign. ':r.v<0?'Warning. ':'Neutral. '}</span><b>${esc(r.h)}${r.w>1?' (counts double)':''}:</b> ${esc(r.t)} <small>${esc(r.tech)}</small></li>`).join('')}</ul>
+  ${h.news&&h.news.length?`<h4 class="nh">Recent news</h4><ul class="news">${h.news.slice(0,3).map(n=>`<li><a href="${/^https:\/\//.test(n.u)?esc(n.u):'#'}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a> <small>${esc(n.s||'')}${n.at?' · '+esc(fdate(n.at.slice(0,10))):''}</small></li>`).join('')}</ul>`:''}
   <p class="foot">Worked out from daily prices up to ${esc(fdate(lastDate(h.sym)))}. Buy needs at least 3 more points for than against, Sell at least 3 more against. Rule-based analysis, not investment advice.</p>
  </div></td></tr>`}
+const sumRow=(h,cs)=>h.an?`<tr class="sum"><td colspan="${cs}"><b class="${h.an.sig}">${h.an.sig}:</b> ${esc(h.an.summary)}</td></tr>`:'';
+const skipped=sym=>{const d=P.watchSkip&&P.watchSkip[sym];return !!d&&(Date.now()-new Date(d))/864e5<30};
+const whyLine=a=>a.why&&a.why[0]?`${a.why[0].t} on ${fdate(a.why[0].d)}`:'';
+function watchList(){
+ const held=new Set(P.lots.filter(l=>l&&l.sym).map(l=>norm(l.sym))),seen=new Set(),L=[];
+ for(const w of P.watch){if(!w||!w.sym)continue;const sym=norm(w.sym);if(seen.has(sym))continue;seen.add(sym);L.push({sym,note:String(w.note||''),auto:false,held:held.has(sym)})}
+ for(const a of (M&&Array.isArray(M.auto)?M.auto:[])){if(!a||!a.sym)continue;const sym=norm(a.sym);if(seen.has(sym)||held.has(sym)||skipped(sym))continue;seen.add(sym);L.push({sym,note:whyLine(a),auto:true,src:a})}
+ return L}
+function renderWatch(){
+ const W=watchList().map(w=>{const st=stock(w.sym),c=st&&Array.isArray(st.c)?st.c.map(Number):[],a=c.length>=30?analyse(st):null;
+  return{...w,last:c.length?c[c.length-1]:null,chg:c.length>1?(c[c.length-1]/c[c.length-2]-1)*100:null,
+   err:!c.length&&!!(M&&M.errors&&M.errors[w.sym]),news:st&&Array.isArray(st.news)?st.news:[],an:a&&!a.none?a:null}});
+ const rank={Buy:0,Hold:1,Sell:2};W.sort((x,y)=>(x.an?rank[x.an.sig]:3)-(y.an?rank[y.an.sig]:3)||(y.an?y.an.score:0)-(x.an?x.an.score:0));
+ $('watchTable').innerHTML=!W.length?'<div class="empty">Nothing on your watchlist yet. The daily scan adds stocks that stand out, and you can add your own below.</div>':
+ `<table class="stack"><thead><tr><th>Stock</th><th class="n">Last price</th><th class="n">Day change</th><th>Verdict</th><th></th></tr></thead><tbody>${W.map(w=>`
+  <tr class="row"><td><b>${esc(w.sym)}</b>${w.held?' <small class="mut">you hold this</small>':''}${w.note?`<small class="sub">${w.auto?'Added by the daily scan: ':''}${esc(w.note)}</small>`:''}</td>
+  <td class="n">${w.last!=null?inr(w.last,2):w.err?'<span class="mut">Symbol not found</span>':'Waiting'}</td><td class="n ${w.chg>=0?'up':'dn'}">${w.chg!=null?pct(w.chg):''}</td>
+  <td>${verdictCell(w)}</td><td class="btns">${w.auto?`<button type="button" class="sm" data-keep="${esc(w.sym)}" aria-label="Keep ${esc(w.sym)} on your watchlist">Keep</button> `:''}<button type="button" class="sm" data-unwatch="${esc(w.sym)}" data-auto="${w.auto?1:''}" aria-label="Remove ${esc(w.sym)} from watchlist">Remove</button></td></tr>
+  ${sumRow(w,5)}${ana.has(w.sym)&&w.an?anaRow(w,5):''}`).join('')}</tbody></table>`;
+ const sc=M&&M.scan;$('scanNote').textContent=sc&&sc.date?`Last scan: ${sc.scanned} large NSE companies on ${fdate(sc.date)}.${sc.error?' The latest scan failed, so this list is from the one before.':''}`:'';
+}
 function lastPrice(sym){const s=M&&M.stocks&&M.stocks[sym];return s&&Array.isArray(s.c)&&s.c.length?+s.c[s.c.length-1]:null}
 function render(){
- const on=!!P;$('connect').hidden=on;$('holdings').hidden=!on;$('gForget').hidden=!conn;
+ const on=!!P;$('connect').hidden=on;$('holdings').hidden=!on;$('watch').hidden=!on;$('gForget').hidden=!conn;
  if(!on){$('figs').innerHTML='';return}
  const g={};for(const l of P.lots){if(!l||!l.id)continue;const s=norm(l.sym);(g[s]??={sym:s,lots:[]}).lots.push({...l,qty:+l.qty,price:+l.price})}
  const H=Object.values(g).map(h=>{h.lots.sort((a,b)=>a.date<b.date?-1:1);h.qty=h.lots.reduce((a,l)=>a+l.qty,0);h.cost=h.lots.reduce((a,l)=>a+l.qty*l.price,0);h.avg=h.qty?h.cost/h.qty:0;
@@ -104,7 +126,8 @@ function render(){
  `<table class="stack"><thead><tr><th>Stock</th><th class="n">Qty</th><th class="n">Avg price</th><th class="n">Last price</th><th class="n">Value</th><th class="n">Gain</th><th>Verdict</th><th></th></tr></thead><tbody>${H.map(h=>`
   <tr class="row"><td><b>${esc(h.sym)}</b></td><td class="n">${num(h.qty)}</td><td class="n">${inr(h.avg,2)}</td><td class="n">${h.last!=null?inr(h.last,2):M&&M.errors&&M.errors[h.sym]?'No live price':'Waiting'}</td><td class="n">${h.value!=null?inr(h.value):inr(h.cost)+' <small>at cost</small>'}</td><td class="n ${h.pl>=0?'up':'dn'}">${h.pl!=null?inr(h.pl)+' <small>'+pct(h.pl/h.cost*100)+'</small>':''}</td><td>${verdictCell(h)}</td>
   <td><button type="button" class="sm" data-open="${esc(h.sym)}" aria-expanded="${open.has(h.sym)}">${open.has(h.sym)?'Hide':h.lots.length+' purchase'+(h.lots.length>1?'s':'')}</button></td></tr>
-  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${h.an?`<tr class="sum"><td colspan="8"><b class="${h.an.sig}">${h.an.sig}:</b> ${esc(h.an.summary)}</td></tr>`:''}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
+  ${open.has(h.sym)?h.lots.map(l=>`<tr class="lot"><td>Bought ${fdate(l.date)}</td><td class="n">${num(l.qty)}</td><td class="n">${inr(l.price,2)}</td><td></td><td></td><td class="n ${l.gain>=0?'up':'dn'}">${l.gain!=null?inr(l.gain):''}</td><td></td><td><button type="button" class="sm" data-edit="${esc(l.id)}">Edit</button> <button type="button" class="sm" data-del="${esc(l.id)}">Delete</button></td></tr>`).join(''):''}${sumRow(h,8)}${ana.has(h.sym)&&h.an?anaRow(h):''}`).join('')}</tbody></table>`;
+ renderWatch();
 }
 const open=new Set(),ana=new Set();
 
@@ -121,6 +144,11 @@ $('lotForm').addEventListener('submit',e=>{e.preventDefault();
  if(date>today()){toast('The buy date is in the future.');return}
  const id=editId||newId(),was=editId,lot={id,sym,qty,price,date};
  save(p=>{const i=p.lots.findIndex(l=>l.id===id);if(i>=0)p.lots[i]=lot;else p.lots.push(lot)},`${was?'Edit':'Add'} ${sym} lot`,()=>{resetLot();$('addBox').open=false;toast((was?`Updated ${sym}.`:`Added ${num(qty)} ${sym}.`)+expectPrice(sym))})});
+$('watchForm').addEventListener('submit',e=>{e.preventDefault();
+ const sym=norm($('wSym').value),note=$('wNote').value.trim().slice(0,120);
+ if(!sym||!/^[A-Z0-9&_\-.]+$/.test(sym)){toast('Enter an NSE symbol such as TCS, or TCS.BO for BSE.');return}
+ if(P.watch.some(w=>w&&norm(w.sym)===sym)){toast(`${sym} is already on your watchlist.`);return}
+ save(p=>{p.watch=(Array.isArray(p.watch)?p.watch:[]).filter(w=>w&&norm(w.sym)!==sym);p.watch.push(note?{sym,note}:{sym})},`Watch ${sym}`,()=>{$('watchForm').reset();toast(`Watching ${sym}.`+expectPrice(sym))})});
 $('fCancel').onclick=()=>{resetLot();$('addBox').open=false};
 
 $('connForm').addEventListener('submit',e=>{e.preventDefault();
@@ -131,6 +159,12 @@ $('gForget').onclick=()=>{try{localStorage.removeItem(CK)}catch(err){}conn=null;
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&P&&Date.now()-loadedAt>6e5){try{await loadMarket();syncLine();render()}catch(e){}}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.ana){const s=b.dataset.ana;ana.has(s)?ana.delete(s):ana.add(s);render()}
+ else if(b.dataset.unwatch){const sym=b.dataset.unwatch;
+  if(b.dataset.auto){save(p=>{p.watchSkip={...(p.watchSkip||{}),[sym]:today()}},`Hide ${sym} from the automatic watchlist`,()=>toast(`Removed ${sym}. The scan won't add it again for 30 days`,()=>save(p=>{const k={...(p.watchSkip||{})};delete k[sym];p.watchSkip=k},`Show ${sym} again`)));return}
+  const w=P.watch.find(x=>x&&norm(x.sym)===sym);if(!w)return;
+  save(p=>{p.watch=(p.watch||[]).filter(x=>x&&norm(x.sym)!==sym)},`Unwatch ${sym}`,()=>toast(`Removed ${sym} from your watchlist`,()=>save(p=>{(p.watch=Array.isArray(p.watch)?p.watch:[]).push(w)},`Watch ${sym}`)))}
+ else if(b.dataset.keep){const sym=b.dataset.keep,a=(M&&M.auto||[]).find(x=>x&&norm(x.sym)===sym),note=a&&whyLine(a)?'Picked by the scan: '+whyLine(a):'';
+  save(p=>{p.watch=(Array.isArray(p.watch)?p.watch:[]).filter(w=>w&&norm(w.sym)!==sym);p.watch.push(note?{sym,note}:{sym})},`Keep ${sym} on the watchlist`,()=>toast(`${sym} stays on your watchlist until you remove it.`))}
  else if(b.dataset.open){const s=b.dataset.open;open.has(s)?open.delete(s):open.add(s);render()}
  else if(b.dataset.edit){const l=P.lots.find(x=>x.id===b.dataset.edit);if(!l)return;editId=l.id;$('fSym').value=l.sym;$('fQty').value=l.qty;$('fPrice').value=l.price;$('fDate').value=l.date;
   $('fAdd').textContent='Save';$('addSum').textContent='Edit purchase';$('fCancel').hidden=false;$('addBox').open=true;$('fSym').focus()}

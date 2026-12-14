@@ -78,3 +78,5 @@ tr.sum td{font-size:14px;color:var(--mut);padding-top:0;padding-bottom:12px}
 tr.sum b.Buy{color:var(--buy)}tr.sum b.Sell{color:var(--sell)}tr.sum b.Hold{color:var(--ink)}
 .chip small{font-size:11px;color:inherit}
 @media(max-width:600px){tr.sum td{padding:0 0 12px!important}tr.sum td::before{display:none}}
+#watch{margin-top:28px}small.sub{display:block;color:var(--mut);font-size:12px;font-weight:400;margin-top:2px}
+td.btns{white-space:nowrap}h4.nh{margin:14px 0 6px;font-size:15px}ul.news{margin:0;padding-left:18px}ul.news li{margin:4px 0}ul.news a{color:inherit}ul.news small{color:var(--mut)}
