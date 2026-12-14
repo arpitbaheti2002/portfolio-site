@@ -100,7 +100,7 @@ function watchList(){
  return L}
 function renderWatch(){
  const W=watchList().map(w=>{const st=stock(w.sym),c=st&&Array.isArray(st.c)?st.c.map(Number):[],a=c.length>=30?analyse(st):null;
-  return{...w,last:c.length?c[c.length-1]:null,chg:c.length>1?(c[c.length-1]/c[c.length-2]-1)*100:null,
+  return{...w,p:st,last:c.length?c[c.length-1]:null,chg:c.length>1?(c[c.length-1]/c[c.length-2]-1)*100:null,
    err:!c.length&&!!(M&&M.errors&&M.errors[w.sym]),news:st&&Array.isArray(st.news)?st.news:[],an:a&&!a.none?a:null}});
  const rank={Buy:0,Hold:1,Sell:2};W.sort((x,y)=>(x.an?rank[x.an.sig]:3)-(y.an?rank[y.an.sig]:3)||(y.an?y.an.score:0)-(x.an?x.an.score:0));
  $('watchTable').innerHTML=!W.length?'<div class="empty">Nothing on your watchlist yet. The daily scan adds stocks that stand out, and you can add your own below.</div>':
@@ -112,36 +112,14 @@ function renderWatch(){
  const sc=M&&M.scan;$('scanNote').textContent=sc&&sc.date?`Last scan: ${sc.scanned} large NSE companies on ${fdate(sc.date)}.${sc.error?' The latest scan failed, so this list is from the one before.':''}`:'';
  return W;
 }
-/* Suggested trades: rule-based, from the verdicts, your cash and the tax on each lot. */
-const MAX_BUYS=3,MAX_SHARE=.10,ST_RATE=.20,LT_RATE=.125;
-function sellTax(h){
- const end=dOf(lastDate(h.sym)||today());let st=0,lt=0,soon=null;
- for(const l of h.lots){const ltDay=dOf(l.date);ltDay.setFullYear(ltDay.getFullYear()+1);ltDay.setDate(ltDay.getDate()+1);
-  const g=(h.last-l.price)*l.qty;if(end>=ltDay)lt+=g;else{st+=g;const wait=(ltDay-end)/864e5;if(g>0&&wait<=45&&(!soon||ltDay<soon.d))soon={d:ltDay,q:l.qty,g}}}
- const out=[];
- if(Math.round(st))out.push(st>0?`a short-term gain of ${inr(st)} (about ${inr(st*ST_RATE)} tax at 20%)`:`a short-term loss of ${inr(-st)}`);
- if(Math.round(lt))out.push(lt>0?`a long-term gain of ${inr(lt)} (12.5% tax above the ₹1.25 lakh a year that's tax-free)`:`a long-term loss of ${inr(-lt)}`);
- let t=out.length?`Selling all books ${out.join(' and ')}.`+(st<0||lt<0?' You can set a loss against gains to cut your tax.':''):'';
- if(soon)t+=` ${num(soon.q)} shares turn long-term on ${fdate(isoOf(soon.d))}. Waiting until then would cut the tax on their ${inr(soon.g)} gain from 20% to 12.5%.`;
- return t.trim()}
+/* One suggested trade; the logic is in trade.js. */
 function renderTrades(H,W){
- const cash=Math.max(0,+P.cash||0),worth=H.reduce((a,h)=>a+(h.value??h.cost),0)+cash,rows=[],notes=[];
- const sells=H.filter(h=>h.an&&h.an.sig==='Sell'&&h.last!=null).sort((a,b)=>a.an.score-b.an.score);
- for(const h of sells)rows.push({act:'Sell',sym:h.sym,qty:h.qty,amt:h.qty*h.last,why:h.an.summary,tax:sellTax(h),score:h.an.score});
- const cands=[...W.filter(w=>w.an&&w.an.sig==='Buy'&&w.last!=null&&!w.held),...H.filter(h=>h.an&&h.an.sig==='Buy'&&h.last!=null)].sort((a,b)=>b.an.score-a.an.score);
- const pick=cands.slice(0,MAX_BUYS);
- if(pick.length&&cash<=0)notes.push(`${pick.map(c=>c.sym).join(', ')} read${pick.length>1?'':'s'} Buy, but your cash is ₹0. Update your cash above to see how much to buy.`);
- else if(pick.length){const per=Math.min(cash/pick.length,worth*MAX_SHARE);const tooDear=[];
-  for(const c of pick){const q=Math.floor(per/c.last);if(q<1){tooDear.push(c.sym);continue}
-   rows.push({act:'Buy',sym:c.sym,qty:q,amt:q*c.last,why:(H.includes(c)?'Adds to your holding. ':c.auto?'Picked by the daily scan. ':'')+c.an.summary,score:c.an.score})}
-  if(tooDear.length)notes.push(`${tooDear.join(', ')} also read${tooDear.length>1?'':'s'} Buy, but one share costs more than the ${inr(per)} set aside for it.`)}
- const freed=rows.filter(r=>r.act==='Sell').reduce((a,r)=>a+r.amt,0),spent=rows.filter(r=>r.act==='Buy').reduce((a,r)=>a+r.amt,0);
- if(freed&&cands.length)notes.push(`The sells above would free about ${inr(freed)} more. Update your cash once they go through, and the buys will resize.`);
- if(cands.length>MAX_BUYS)notes.push(`${cands.slice(MAX_BUYS).map(c=>c.sym).join(', ')} also read Buy; only the top ${MAX_BUYS} by score are shown.`);
- $('tradeList').innerHTML=!rows.length?`<div class="empty">No action today. Nothing you hold reads Sell, and nothing on your watchlist reads Buy.${notes.length?' '+esc(notes.join(' ')):''}</div>`:
-  `<ul class="trades">${rows.map(r=>`<li><span class="chip ${r.act}">${r.act}</span><div><b>${r.act} ${num(r.qty)} ${esc(r.sym)}</b> <span class="amt">about ${inr(r.amt)}</span>
-   <p>${esc(r.why)}</p>${r.tax?`<p class="tax">${esc(r.tax)}</p>`:''}</div></li>`).join('')}</ul>
-   ${spent?`<p class="foot">The buys use ${inr(spent)} of your ${inr(cash)} cash.</p>`:''}${notes.map(n=>`<p class="foot">${esc(n)}</p>`).join('')}`;
+ const t=window.suggestTrade({H,W,cash:P.cash,index:M&&M.index,lastDate:s=>lastDate(s)||today(),dOf,fmt:n=>inr(n)});
+ $('tradeList').innerHTML=`<div class="trade"><span class="chip ${t.kind}">${t.kind==='None'?'No action':t.kind}</span><div>
+  <b>${esc(t.title)}</b>${t.amount?` <span class="amt">about ${inr(t.amount)}</span>`:''}
+  <ul>${t.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>
+  ${t.note?`<p>${esc(t.note)}</p>`:''}
+  ${t.considered.length?`<p class="also">Also looked at: ${esc(t.considered.join(' '))}</p>`:''}</div></div>`;
 }
 function lastPrice(sym){const s=M&&M.stocks&&M.stocks[sym];return s&&Array.isArray(s.c)&&s.c.length?+s.c[s.c.length-1]:null}
 function render(){
@@ -149,7 +127,7 @@ function render(){
  if(!on){$('figs').innerHTML='';return}
  const g={};for(const l of P.lots){if(!l||!l.id)continue;const s=norm(l.sym);(g[s]??={sym:s,lots:[]}).lots.push({...l,qty:+l.qty,price:+l.price})}
  const H=Object.values(g).map(h=>{h.lots.sort((a,b)=>a.date<b.date?-1:1);h.qty=h.lots.reduce((a,l)=>a+l.qty,0);h.cost=h.lots.reduce((a,l)=>a+l.qty*l.price,0);h.avg=h.qty?h.cost/h.qty:0;
-  h.last=lastPrice(h.sym);{const st=stock(h.sym);const a=st&&st.c?analyse(st):null;h.an=a&&!a.none?a:null}h.value=h.last!=null?h.qty*h.last:null;h.pl=h.value!=null?h.value-h.cost:null;h.lots.forEach(l=>{l.gain=h.last!=null?(h.last-l.price)*l.qty:null});return h})
+  h.last=lastPrice(h.sym);h.p=stock(h.sym);{const st=stock(h.sym);const a=st&&st.c?analyse(st):null;h.an=a&&!a.none?a:null}h.value=h.last!=null?h.qty*h.last:null;h.pl=h.value!=null?h.value-h.cost:null;h.lots.forEach(l=>{l.gain=h.last!=null?(h.last-l.price)*l.qty:null});return h})
   .sort((a,b)=>(b.value??b.cost)-(a.value??a.cost));
  const cost=H.reduce((a,h)=>a+h.cost,0),val=H.reduce((a,h)=>a+(h.value??h.cost),0),pl=H.reduce((a,h)=>a+(h.pl??0),0),pcost=H.reduce((a,h)=>a+(h.pl!=null?h.cost:0),0);
  $('figs').innerHTML=[[inr(val),'Current value'],[inr(cost),'Invested'],[`<span class="${pl>=0?'g':'l'}">${inr(pl)}</span>`,'Gain'+(pcost?' '+pct(pl/pcost*100):'')],[inr(+P.cash||0),'Cash available <button type="button" class="lnk" id="cashEdit">Edit</button>']]

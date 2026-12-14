@@ -83,7 +83,7 @@ td.btns{white-space:nowrap}h4.nh{margin:14px 0 6px;font-size:15px}ul.news{margin
 #holdings{margin-top:28px}
 button.lnk{background:none;border:0;padding:0 0 0 6px;min-height:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
 form.cashf{margin:12px 0 0;max-width:460px;color:var(--ink)}
-ul.trades{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-ul.trades li{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:10px;padding:12px 14px}
-ul.trades li>.chip{flex:none;margin-top:2px}
-ul.trades p{margin:4px 0 0}ul.trades .amt{color:var(--mut)}ul.trades .tax{font-size:14px;color:var(--mut)}
+.trade{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:10px;padding:14px 16px}
+.trade>.chip{flex:none;margin-top:2px}.trade b{font-size:18px}.trade .amt{color:var(--mut)}
+.trade ul{margin:8px 0 0;padding-left:18px}.trade li{margin:3px 0}.trade p{margin:8px 0 0}.trade .also{font-size:14px;color:var(--mut)}
+.chip.Hold,.chip.None{background:var(--hold)}.chip.Switch{background:var(--slate)}
