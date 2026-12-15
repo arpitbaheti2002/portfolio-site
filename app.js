@@ -360,6 +360,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   save(p=>{p.lots=p.lots.filter(x=>x.id!==l.id)},`Delete ${l.sym} lot`,()=>toast(`Deleted ${num(l.qty)} ${l.sym} bought ${fdate(l.date)}`,()=>save(p=>{p.lots.push(l)},`Restore ${l.sym} lot`)))}
 });
 
+/* For the daily job: the same plan, read without a browser, so its "What to do" list matches this page. */
+if(globalThis.PF_HEADLESS)globalThis.PF_HEADLESS.run=()=>{const H=holdingsOf();return{R:review(H),H,vn:vsNifty(H),M}};
+
 /* ---------- start ---------- */
 try{conn=JSON.parse(localStorage.getItem(CK))}catch(e){conn=null}
 if(conn&&conn.token)loadAll();else{conn=null;render()}
