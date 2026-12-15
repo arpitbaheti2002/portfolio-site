@@ -117,6 +117,11 @@ function vsNifty(H){const now=ixNow();if(!now)return null;let units=0,val=0,sale
  for(const x of Array.isArray(P.sold)?P.sold:[]){const a=ixAt(x.buyDate),b=ixAt(x.sellDate);if(!a||!b)continue;units+=x.qty*x.buyPrice/a-x.qty*x.sellPrice/b;sales++}
  return{shadow:units*now,val,sales}}
 
+/* A down day for the Nifty 50: it fell 1% or more on the last day, or sits 3% or more below its 20-day high. */
+function niftyDip(){const x=M&&M.index;if(!x||!Array.isArray(x.c)||x.c.length<21)return null;const c=x.c.map(Number),n=c.length,day=c[n-1]/c[n-2]-1,hi=Math.max(...c.slice(n-20)),off=c[n-1]/hi-1;
+ if(day<=-.01)return{text:`The Nifty 50 fell ${Math.abs(day*100).toFixed(1)}% on ${fdate(x.d[n-1])}.`};
+ if(off<=-.03)return{text:`The Nifty 50 is ${Math.abs(off*100).toFixed(1)}% below its high of the last 20 trading days.`};return null}
+
 /* Everything the plan has to say today. */
 function review(H){
  const PL=plan(),core=norm(PL.core),cash=Math.max(0,+P.cash||0),coreH=H.filter(h=>h.isCore),satH=H.filter(h=>!h.isCore);
@@ -138,7 +143,16 @@ function review(H){
     lines:[left>1?`This is part ${PL.months-left+1} of ${PL.months}: your ${inr(idle)} of idle cash goes into the index over ${PL.months} months, so one bad month doesn't decide your price.`:`This puts the rest of your idle cash to work.`,
      `${core} is an ETF that tracks the Nifty 50. Buy it on your broker like a stock, then add it here with "Paid from cash" ticked.`,
      price?'':`Its price arrives with the next daily update.`].filter(Boolean),when:`Any day in ${monthName(now)}`})}
-  else if(left>1)R.notes.push(`This month's part of your idle cash is in. The next part, about ${inr(idle/(left-1))}, is due in ${monthName(next)}.`);
+  else{
+   // This month's part is in. On a down day for the Nifty, bring forward half of the next part, at most once a week.
+   const nextPart=left>1?idle/(left-1):idle,dip=niftyDip(),recent=coreH.some(h=>h.lots.some(l=>dOf(l.date)>new Date(now.getTime()-7*864e5)));
+   const chunk=Math.min(room,idle,Math.max(MIN_ACT,nextPart/2));
+   if(dip&&!recent&&chunk>=Math.max(MIN_ACT,price||0)){const q=price?Math.floor(chunk/price):null;
+    R.acts.push({kind:'Buy',title:`Buy ${inr(chunk)} of ${core} today`+(q?`, about ${num(q)} units at ${inr(price,2)}`:''),
+     lines:[dip.text+` That's a cheaper entry, so this brings forward half of next month's part.`,
+      `Add it here with "Paid from cash" ticked. Next month's part shrinks by the same amount.`],when:'Today'})}
+   else if(left>1)R.notes.push(`This month's part of your idle cash is in. The next part, about ${inr(nextPart)}, is due in ${monthName(next)}, or sooner in pieces when the Nifty has a down day.`);
+  }
  }
 
  // 2. The split. New cash fixes it first; selling is suggested only where it costs no tax.
@@ -189,27 +203,40 @@ function review(H){
  for(const b of B){if(b.days==null||b.days>90)continue;
   R.acts.push({kind:'Bond',title:b.days>=0?`Your ${b.name} pays back ${inr(b.back)} on ${fdate(b.maturity)}`:`Your ${b.name} was due to pay back ${inr(b.back)} on ${fdate(b.maturity)}`,
    lines:[`Nothing to do until the money reaches your bank account. Then press Matured on the bond below, and the ${inr(b.back)} joins your cash.`,
-    `From there the plan puts it into ${core} in monthly parts, like any idle cash.`],when:b.days>=0?`In ${b.days} day${b.days===1?'':'s'}`:'Now'})}
+    `From there the plan puts it into ${core} in monthly parts, like any idle cash.`],when:b.days>=0?`In ${b.days} day${b.days===1?'':'s'}`:'Now',rank:b.days>0?9:undefined})}
  if(B.length){const yr=B.reduce((a,b)=>a+b.interest,0);
   R.notes.push(`Your ${B.length===1?'bond':B.length+' bonds'}, worth about ${inr(bondVal)}, ${B.length===1?'pays':'pay'} about ${inr(yr)} a year in interest, taxed at your income-tax slab. The plan holds ${B.length===1?'it':'them'} to maturity and keeps ${B.length===1?'it':'them'} out of the ${PL.coreTarget}/${100-PL.coreTarget} split, as the safe part of your money.`)}
 
- // 4. Each of your stocks: over the cap, or a breakdown worth a look.
+ // 4. Each of your stocks: over the cap, or a breakdown worth a look. A stock over the cap that is in profit
+ //    on its oldest shares gets trimmed back to the cap: that books the profit and frees cash for the index.
+ for(const h of satH){if(!h.last)continue;const excess=(h.value??h.cost)-PL.cap/100*total;if(excess<MIN_ACT)continue;
+  let q=Math.ceil(excess/h.last),st=0,lt=0,take=q;for(const l of fifo(h)){if(take<=0)break;const t=Math.min(l.qty,take);take-=t;(l.lt?(lt+=t*(h.last-l.price)):(st+=t*(h.last-l.price)))}
+  q=Math.min(q,Math.floor(h.qty));if(q<1||st+lt<=0||st<0&&lt<0)continue;
+  const tax=Math.max(0,st)*ST_RATE+Math.max(0,lt-freeLeft)*LT_RATE;
+  R.acts.push({kind:'Trim',title:`Book ${inr(st+lt)} profit: sell ${num(q)} ${h.sym}`,
+   lines:[`${h.sym} is ${Math.round((h.value??h.cost)/total*100)}% of your money, over the plan's ${PL.cap}% for one stock, and the shares that would go are in profit.`,
+    `Your broker sells the oldest shares first: `+[st?`${inr(st)} short-term`:'',lt?`${inr(lt)} long-term`:''].filter(Boolean).join(' and ')+(tax>=1?`, about ${inr(tax)} in tax.`:', with no tax due.'),
+    `The ${inr(q*h.last)} goes to cash, and the plan moves it into ${core}. Record it with the Sold button.`],when:'Any day this week'})}
  for(const h of satH){const f=[];if((h.value??h.cost)>PL.cap/100*total)f.push({k:'cap',t:`Over ${PL.cap}% of your money, so the plan won't add more.`});
   const b=breakdown(h.sym);if(b){f.push({k:'check',t:`Down ${Math.abs(b.dd*100).toFixed(0)}% from its 12-month high, under its 10-month average for 3 months, and ${Math.abs((b.r-b.ir)*100).toFixed(0)} points behind the Nifty over a year.`});
    R.acts.push({kind:'Check',title:`Check ${h.sym}'s business`,lines:[f[f.length-1].t,`Prices can't say why. Read its latest quarterly results and the news below. If the reason you bought it no longer holds, selling is reasonable. If it still holds, keep it. Either way the plan won't add to it while it's like this.`],when:'When you have 20 minutes',sym:h.sym,news:h.news.slice(0,3)})}
   if(f.length)R.flags[h.sym]=f}
+ if(R.acts.some(a=>a.kind==='Trim'))R.acts=R.acts.filter(a=>a.kind!=='Move');  // trimming comes first; the split is looked at again the next day
+ R.acts.sort((a,b)=>(a.rank??ord[a.kind])-(b.rank??ord[b.kind]));R.acts.forEach(a=>{a.label=lblOf[a.kind]});
  return R}
 
-const ord={Buy:0,Tax:1,Bond:2,Move:3,Check:4},chipOf={Buy:'Buy',Tax:'Hold',Bond:'Hold',Move:'Hold',Check:'Sell'},lblOf={Buy:'Invest',Tax:'Tax',Bond:'Bond',Move:'Rebalance',Check:'Check'};
+/* One action a day: the first in this order. The rest wait their turn. */
+const ord={Bond:0,Tax:1,Trim:2,Buy:3,Check:4,Move:5},chipOf={Buy:'Buy',Tax:'Hold',Bond:'Hold',Move:'Hold',Trim:'Sell',Check:'Sell'},lblOf={Buy:'Invest',Tax:'Tax',Bond:'Bond',Move:'Rebalance',Trim:'Book profit',Check:'Check'};
 const newsList=N=>N&&N.length?`<ul class="news">${N.map(n=>`<li><a href="${/^https:\/\//.test(n.u)?esc(n.u):'#'}" target="_blank" rel="noopener noreferrer">${esc(n.t)}</a> <small>${esc(n.s||'')}${n.at?' · '+esc(fdate(n.at.slice(0,10))):''}</small></li>`).join('')}</ul>`:'';
 function renderPlan(R){
  const PL=R.PL,w=R.worth||1,seg=(v,c,l)=>v>0?`<span class="${c}" style="width:${(v/w*100).toFixed(2)}%" title="${esc(l)}"></span>`:'';
  $('splitBar').innerHTML=`<div class="bar">${seg(R.coreVal,'b1','Index')}${seg(R.satVal,'b2','Your stocks')}${seg(R.cash,'b3','Cash')}</div>
   <p class="legend"><span class="k b1"></span>Index ${Math.round(R.coreVal/w*100)}% <small>plan ${PL.coreTarget}%</small> <span class="k b2"></span>Your stocks ${Math.round(R.satVal/w*100)}% <small>plan ${100-PL.coreTarget}%</small> <span class="k b3"></span>Cash ${Math.round(R.cash/w*100)}%</p>${R.bondVal?`<p class="legend"><span class="k b4"></span>Bonds ${inr(R.bondVal)} <small>${Math.round(R.bondVal/R.total*100)}% of everything, the safe part, outside this split</small></p>`:''}`;
- const A=R.acts.slice().sort((a,b)=>ord[a.kind]-ord[b.kind]);
- $('actList').innerHTML=(A.length?A.map(a=>`<div class="trade"><span class="chip ${chipOf[a.kind]}">${lblOf[a.kind]}</span><div><b>${esc(a.title)}</b> <span class="amt">${esc(a.when)}</span>
-  <ul>${a.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${a.news&&a.news.length?`<p class="also">Recent news</p>${newsList(a.news)}`:''}</div></div>`).join(''):
-  `<div class="trade"><span class="chip Buy">All set</span><div><b>Nothing to do right now.</b></div></div>`)+
+ const A=R.acts;
+ const card=a=>`<div class="trade"><span class="chip ${chipOf[a.kind]}">${lblOf[a.kind]}</span><div><b>${esc(a.title)}</b> <span class="amt">${esc(a.when)}</span>
+  <ul>${a.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>${a.news&&a.news.length?`<p class="also">Recent news</p>${newsList(a.news)}`:''}</div></div>`;
+ $('actList').innerHTML=(A.length?`<p class="foot today">Today's action</p>${card(A[0])}${A.length>1?`<p class="foot">Also on the list, for the days after</p>${A.slice(1).map(card).join('')}`:''}`:
+  `<div class="trade"><span class="chip Buy">All set</span><div><b>Nothing to do today.</b></div></div>`)+
   (R.notes.length?`<ul class="notes">${R.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'');
  const t=R.tax;$('taxLine').textContent=!t?'':`Tax year from ${fdate(t.fy)}: ${inr(t.stG)} of short-term gains booked (about ${inr(Math.max(0,t.stG)*ST_RATE)} tax at 20%), and ${inr(t.ltG)} of long-term gains, with ${inr(t.freeLeft)} of the yearly ₹1.25 lakh still tax-free.`+
   (t.save>=500&&new Date().getMonth()>2?` You hold ${inr(t.lossSum)} of short-term losses that could cut that tax by about ${inr(t.save)}; the plan lists it from 1 January.`:'');
