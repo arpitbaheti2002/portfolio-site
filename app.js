@@ -181,7 +181,7 @@ function review(H){
 
  // 3. Tax before 31 March. Selling a whole holding and buying it back the next day books its losses
  //    without changing what you own. Only worth it where the short-term part is a loss.
- const fyEnd=`${+fy.slice(0,4)+1}-03-31`,taxWindow=now.getMonth()<=2;
+ const fyEnd=`${+fy.slice(0,4)+1}-03-31`,taxWindow=true;  // any day of the tax year: a loss or a tax-free gain is worth booking as soon as it's there
  const whole=H.filter(h=>h.last).map(h=>{const st=h.lots.filter(l=>!l.lt).reduce((a,l)=>a+l.gain,0),lt=h.lots.filter(l=>l.lt).reduce((a,l)=>a+l.gain,0);return{h,st,lt}});
  let ltRoom=freeLeft;const stLoss=[];
  for(const x of whole.filter(x=>x.st<-100).sort((a,b)=>a.st-b.st)){if(x.lt>0){if(x.lt>ltRoom)continue;ltRoom-=x.lt}stLoss.push(x)}
@@ -191,13 +191,13 @@ function review(H){
  if(taxWindow&&save>=500&&stLoss.length)R.acts.push({kind:'Tax',title:`Cut this year's tax by about ${inr(save)} before ${fdate(fyEnd)}`,
   lines:[`You've booked ${inr(stG)} of short-term gains this year, taxed at 20%. Your broker sells oldest shares first, so the way to book a loss is to sell the whole holding and buy it back:`,
    ...stLoss.map(x=>`Sell all ${qn(x.h.qty)} ${x.h.sym}: a short-term loss of ${inr(-x.st)}`+(x.lt<0?` and a long-term loss of ${inr(-x.lt)}`:x.lt>0?` and a tax-free long-term gain of ${inr(x.lt)}`:'')+'.'),
-   'Buy the same number back the next trading day, so you still own them. Only the tax changes. Record both here.',
-   ltCarry>0?`The long-term loss of ${inr(ltCarry)} can't cut short-term tax, but it carries forward 8 years against long-term gains if you file your return on time.`:''].filter(Boolean),when:`By ${fdate(fyEnd)}`});
+   'Buy the same number back the next trading day, not the same day, so the sale counts as a delivery sale. You still own the shares, and only the tax changes. Brokerage and charges come to roughly 0.1% each way. Record both here.',
+   ltCarry>0?`The long-term loss of ${inr(ltCarry)} can't cut short-term tax, but it carries forward 8 years against long-term gains if you file your return on time.`:''].filter(Boolean),when:`Any day before ${fdate(fyEnd)}`});
  let hl=ltRoom;const hv=[];
  for(const h of satH.concat(coreH)){if(hl<1)break;if(stLoss.some(x=>x.h===h))continue;const r=ltRun(h,Infinity,hl);if(r.q>=1&&r.g>=MIN_ACT){hv.push({h,...r});hl-=r.g}}
  if(taxWindow&&hv.length)R.acts.push({kind:'Tax',title:`Book ${inr(hv.reduce((a,x)=>a+x.g,0))} of long-term gains tax-free before ${fdate(fyEnd)}`,
   lines:[...hv.map(x=>`Sell ${num(x.q)} ${x.h.sym}: these come out of your oldest shares, a long-term gain of ${inr(x.g)}.`),
-   `Buy back the next trading day, or put the money into ${core} if your stocks are above plan. This raises the price you paid, so less tax later.`],when:`By ${fdate(fyEnd)}`});
+   `Buy back the next trading day, or put the money into ${core} if your stocks are above plan. This raises the price you paid, so less tax later.`],when:`Any day before ${fdate(fyEnd)}`});
 
  // Bonds: kept out of the split and held to maturity. The plan speaks up as one comes due.
  for(const b of B){if(b.days==null||b.days>90)continue;
@@ -239,7 +239,7 @@ function renderPlan(R){
   `<div class="trade"><span class="chip Buy">All set</span><div><b>Nothing to do today.</b></div></div>`)+
   (R.notes.length?`<ul class="notes">${R.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'');
  const t=R.tax;$('taxLine').textContent=!t?'':`Tax year from ${fdate(t.fy)}: ${inr(t.stG)} of short-term gains booked (about ${inr(Math.max(0,t.stG)*ST_RATE)} tax at 20%), and ${inr(t.ltG)} of long-term gains, with ${inr(t.freeLeft)} of the yearly ₹1.25 lakh still tax-free.`+
-  (t.save>=500&&new Date().getMonth()>2?` You hold ${inr(t.lossSum)} of short-term losses that could cut that tax by about ${inr(t.save)}; the plan lists it from 1 January.`:'');
+'';
  $('pCore').value=PL.core;$('pTarget').value=PL.coreTarget;$('pReserve').value=PL.reserve;$('pCap').value=PL.cap;
 }
 
