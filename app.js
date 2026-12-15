@@ -67,7 +67,7 @@ function expectPrice(sym){const s=M&&M.stocks&&M.stocks[sym];if(s&&s.c&&s.c.leng
    Most of the money in a Nifty 50 ETF (the core), the rest in your own stocks. You hear from the plan only when
    there's something worth doing: idle cash to put in (in monthly parts), a split far off target, tax to save
    before 31 March, or a stock whose price has broken down for months. You place every trade yourself. */
-const PLAN_DEFAULT={core:'NIFTYBEES',coreTarget:70,band:10,reserve:0,cap:10,months:3,deploy:null};
+const PLAN_DEFAULT={core:'NIFTYBEES',coreTarget:50,band:10,reserve:0,cap:10,months:3,deploy:null};
 const ST_RATE=.20,LT_RATE=.125,LT_FREE=125000,MIN_ACT=1000;
 const plan=()=>({...PLAN_DEFAULT,...(P&&P.plan||{})});
 
