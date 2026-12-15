@@ -192,6 +192,7 @@ function review(H){
   lines:[`You've booked ${inr(stG)} of short-term gains this year, taxed at 20%. Your broker sells oldest shares first, so the way to book a loss is to sell the whole holding and buy it back:`,
    ...stLoss.map(x=>`Sell all ${qn(x.h.qty)} ${x.h.sym}: a short-term loss of ${inr(-x.st)}`+(x.lt<0?` and a long-term loss of ${inr(-x.lt)}`:x.lt>0?` and a tax-free long-term gain of ${inr(x.lt)}`:'')+'.'),
    'Buy the same number back the next trading day, not the same day, so the sale counts as a delivery sale. You still own the shares, and only the tax changes. Brokerage and charges come to roughly 0.1% each way. Record both here.',
+   satPct>satTarget+PL.band/100?`Or skip the buy-back and put the money into ${core}: the tax saving is the same, and it moves your split toward the plan.`:'',
    ltCarry>0?`The long-term loss of ${inr(ltCarry)} can't cut short-term tax, but it carries forward 8 years against long-term gains if you file your return on time.`:''].filter(Boolean),when:`Any day before ${fdate(fyEnd)}`});
  let hl=ltRoom;const hv=[];
  for(const h of satH.concat(coreH)){if(hl<1)break;if(stLoss.some(x=>x.h===h))continue;const r=ltRun(h,Infinity,hl);if(r.q>=1&&r.g>=MIN_ACT){hv.push({h,...r});hl-=r.g}}
