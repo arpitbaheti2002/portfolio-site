@@ -177,7 +177,7 @@ function review(H){
     `Put the money into ${core}. Record the sales with the Sold button.`],when:'Any time this quarter'});
   else R.notes.push(`Your own stocks are ${Math.round(satPct*100)}% of your money and the plan is ${100-PL.coreTarget}%. Selling now would mean booking losses or paying tax, so the plan doesn't. It closes the gap with new cash, and with tax-free sales once gains turn long-term.`);
  }else if(drift<-PL.band)R.notes.push(`Your own stocks are ${Math.round(satPct*100)}% of your money, below the plan's ${100-PL.coreTarget}%, so there's room for about ${inr((satTarget-satPct)*worth)} of your own picks. Your watchlist is the place to start.`);
- else R.notes.push(`Your split is on plan: ${Math.round(corePct*100)}% index, ${Math.round(satPct*100)}% your stocks, ${Math.round(cash/worth*100)}% cash.`);
+ else R.notes.push(`Your own stocks are ${Math.round(satPct*100)}% of your money, within the plan's ${100-PL.coreTarget}% give or take ${PL.band}.`+(corePct*100<PL.coreTarget-PL.band?` The index is ${Math.round(corePct*100)}% and grows toward ${PL.coreTarget}% as your ${Math.round(cash/worth*100)}% cash goes in.`:` The index is ${Math.round(corePct*100)}% and cash ${Math.round(cash/worth*100)}%.`));
 
  // 3. Tax before 31 March. Selling a whole holding and buying it back the next day books its losses
  //    without changing what you own. Only worth it where the short-term part is a loss.
